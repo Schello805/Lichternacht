@@ -12,6 +12,9 @@ Eine aktive lokale Datenbank und lokale Anmeldung sind erforderlich.
    Videos: MP4 oder WebM bis 50 MB, mit automatisch erzeugtem Vorschaubild.
    Empfehlung: MP4 mit H.264/AAC für breite Geräteunterstützung. Videos werden
    nicht konvertiert; bitte vorher komprimieren und Metadaten bei Bedarf entfernen.
+   Mehrere Dateien können gemeinsam ausgewählt werden. Der Fortschritt nennt
+   Dateiname und Anzahl; jedes fertige Medium erscheint sofort in der Vorschau.
+   Erst **Speichern** übernimmt die Zuordnungen dauerhaft in den Jahresrückblick.
 3. Bildbeschreibungen eintragen, Reihenfolge ändern oder Fotos entfernen.
 4. **Speichern** hält den Rückblick als Entwurf. Mit **Öffentlich anzeigen** und
    erneutem Speichern wird er veröffentlicht. Diese Markierung ausschalten und
@@ -23,6 +26,15 @@ Eine aktive lokale Datenbank und lokale Anmeldung sind erforderlich.
 Einzelne Jahre sind über `impressionen.html?year=2026` direkt verlinkbar.
 Ohne veröffentlichte Inhalte erscheint eine neutrale Leermeldung. Es werden
 keine Beispielbilder oder erfundenen Veranstaltungsberichte veröffentlicht.
+
+## Text gestalten
+
+Text markieren und **Fett**, **Kursiv**, **Durchgestrichen**, **Überschrift** oder
+**Liste** wählen. Eine unmittelbare Vorschau zeigt die spätere Darstellung.
+Der Editor verwendet einfache Text-Markierungen (`**fett**`, `*kursiv*`,
+`~~durchgestrichen~~`, `## Überschrift`, `- Listenpunkt`), kein beliebiges HTML.
+HTML und Skripte werden ausschließlich als Text angezeigt. Ältere Rückblicke
+bleiben Klartext, bis bewusst eine Formatierung gewählt wird.
 
 ## Trennung von der Kern-App
 

@@ -1,5 +1,7 @@
+import { renderImpressionText } from './impression-text.js?v=1.4.346';
+
 const byId = id => document.getElementById(id);
-let draft = { text: '', published: false, photos: [] };
+let draft = { text: '', textFormat: 'markdown', published: false, photos: [] };
 let loadedYear = null;
 let dirty = false;
 let busy = false;
@@ -82,13 +84,15 @@ async function showPublic() {
     const canonical = document.querySelector('link[rel="canonical"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
     canonical.href = `https://lichternacht-bechhofen.de/impressionen.html?year=${encodeURIComponent(year)}`;
     document.querySelector('meta[name="description"]').content = album.text.trim().slice(0, 155) || `Fotos und Videos aus der Lichternacht ${year} in Bechhofen.`;
-    byId('story').textContent = album.text;
+    renderImpressionText(byId('story'), album.text, album.textFormat);
     byId('photos').replaceChildren(...album.photos.map(photoFigure));
 }
 
 function renderEditor() {
     byId('text').value = draft.text;
     byId('published').checked = draft.published;
+    renderImpressionText(byId('text-preview'), draft.text, draft.textFormat);
+    byId('media-count').textContent = `${draft.photos.length} von 60 Medien${dirty ? ' · Änderungen noch nicht gespeichert' : ''}`;
     byId('edit-photos').replaceChildren();
     draft.photos.forEach((photo, index) => {
         const figure = photoFigure(photo);
@@ -131,14 +135,14 @@ async function withBusy(callback) {
     byId('editor-status').textContent = 'Wird verarbeitet …';
     try { await callback(); }
     catch (error) { byId('editor-status').textContent = `${error.message} Änderungen sind noch nicht gespeichert.`; }
-    finally { controls.forEach((control, index) => { control.disabled = disabled[index]; }); busy = false; }
+    finally { controls.forEach((control, index) => { control.disabled = disabled[index]; }); busy = false; renderEditor(); }
 }
 
 async function loadDraft() {
     const year = byId('year').value;
     if (!/^20\d{2}$/.test(year)) throw new Error('Bitte ein Jahr zwischen 2000 und 2099 wählen.');
     const result = await request(`./api/local-data?collection=impressions&id=${year}`);
-    draft = result.records[0]?.data || { text: '', published: false, photos: [] };
+    draft = result.records[0]?.data || { text: '', textFormat: 'markdown', published: false, photos: [] };
     loadedYear = year;
     dirty = false;
     renderEditor();
@@ -221,7 +225,31 @@ async function start() {
     byId('load-year').onclick = () => {
         if (!dirty || confirm('Ungespeicherte Änderungen verwerfen?')) void withBusy(loadDraft);
     };
-    byId('text').oninput = byId('published').onchange = () => { dirty = true; };
+    byId('text').oninput = () => {
+        draft.text = byId('text').value;
+        dirty = true;
+        renderImpressionText(byId('text-preview'), draft.text, draft.textFormat);
+    };
+    byId('published').onchange = () => { draft.published = byId('published').checked; dirty = true; };
+    for (const button of document.querySelectorAll('[data-format]')) button.onclick = () => {
+        const editor = byId('text');
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        const selected = editor.value.slice(start, end) || 'Text';
+        const format = button.dataset.format;
+        if (format === 'heading' || format === 'list') {
+            const lineStart = editor.value.lastIndexOf('\n', start - 1) + 1;
+            const selection = editor.value.slice(lineStart, end) || 'Text';
+            const prefix = format === 'heading' ? '## ' : '- ';
+            editor.setRangeText(selection.split('\n').map(line => prefix + line).join('\n'), lineStart, end, 'select');
+        } else {
+            const marker = format === 'bold' ? '**' : format === 'italic' ? '*' : '~~';
+            editor.setRangeText(marker + selected + marker, start, end, 'select');
+        }
+        draft.textFormat = 'markdown';
+        editor.dispatchEvent(new Event('input'));
+        editor.focus();
+    };
     byId('album-form').onsubmit = event => {
         event.preventDefault();
         void withBusy(async () => {
@@ -246,23 +274,26 @@ async function start() {
     };
     byId('upload').onchange = () => {
         const files = [...byId('upload').files];
+        byId('upload').value = '';
         void withBusy(async () => {
             if (loadedYear !== byId('year').value) throw new Error('Bitte das gewählte Jahr zuerst öffnen.');
             if (draft.photos.length + files.length > 60) throw new Error('Höchstens 60 Fotos oder Videos je Jahr.');
             draft.text = byId('text').value;
             draft.published = byId('published').checked;
             try {
-                for (const file of files) {
+                for (const [index, file] of files.entries()) {
+                    byId('editor-status').textContent = `Datei ${index + 1} von ${files.length} wird hochgeladen: ${file.name}`;
                     if (['video/mp4', 'video/webm'].includes(file.type)) {
                         draft.photos.push(await uploadVideo(file));
-                        dirty = true;
-                        continue;
+                    } else {
+                        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Bitte JPEG, PNG oder WebP mit höchstens 20 MB auswählen.');
+                        const thumb = await uploadImage(file, 480);
+                        const src = await uploadImage(file, 1600);
+                        draft.photos.push({ thumb, src, caption: '' });
                     }
-                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Bitte JPEG, PNG oder WebP mit höchstens 20 MB auswählen.');
-                    const thumb = await uploadImage(file, 480);
-                    const src = await uploadImage(file, 1600);
-                    draft.photos.push({ thumb, src, caption: '' });
                     dirty = true;
+                    renderEditor();
+                    byId('edit-photos').querySelectorAll('input,button').forEach(control => { control.disabled = true; });
                 }
                 byId('editor-status').textContent = 'Medien vorbereitet. Zum Übernehmen bitte speichern.';
             } finally { renderEditor(); byId('upload').value = ''; }

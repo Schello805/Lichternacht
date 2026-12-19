@@ -1,6 +1,6 @@
 import { state } from './state.js';
-import { initializeLocalBackend } from './local-backend.js?v=1.4.345';
-import { initializeLocalAuth } from './local-auth.js?v=1.4.345';
+import { initializeLocalBackend } from './local-backend.js?v=1.4.346';
+import { initializeLocalAuth } from './local-auth.js?v=1.4.346';
 
 export async function initFirebase() {
     try {

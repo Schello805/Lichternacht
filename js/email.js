@@ -1,4 +1,4 @@
-import { formatSample, stationSummaryLine, DIAGNOSTIC_LABELS } from './usage-analytics.js?v=1.4.345';
+import { formatSample, stationSummaryLine, DIAGNOSTIC_LABELS } from './usage-analytics.js?v=1.4.346';
 
 const APP_URL = 'https://lichternacht-bechhofen.de/';
 const APP_NAME = 'Lichternacht Bechhofen';

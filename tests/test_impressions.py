@@ -84,6 +84,13 @@ class ImpressionsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.database.write('set', 'impressions', '2026', {**self.album, 'photos': [invalid]})
 
+    def test_text_format_is_preserved_and_restricted(self):
+        self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'markdown'})
+        self.database.write('set', 'impressions', '2026', {'published': True}, merge=True)
+        self.assertEqual(self.database.records('impressions')[0]['data']['textFormat'], 'markdown')
+        with self.assertRaises(ValueError):
+            self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'html'})
+
     def test_video_upload_checks_admin_size_type_and_container(self):
         handler = self.handler('/api/impression-video')
         handler.do_POST()
