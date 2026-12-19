@@ -153,9 +153,16 @@ class LocalDatabase:
                 raise ValueError('Höchstens 60 Fotos je Jahr.')
             clean = []
             for photo in photos:
-                if not isinstance(photo, dict) or any(not isinstance(photo.get(field), str) or not re.fullmatch(r'/downloads/impressions/[a-zA-Z0-9_-]+\.webp', photo[field]) for field in ('src', 'thumb')) or not isinstance(photo.get('caption', ''), str) or len(photo.get('caption', '')) > 300:
+                if not isinstance(photo, dict):
+                    raise ValueError('Medium ungültig.')
+                kind = photo.get('kind', 'image')
+                extension = r'(?:mp4|webm)' if kind == 'video' else 'webp'
+                if kind not in ('image', 'video') or not isinstance(photo.get('src'), str) or not re.fullmatch(r'/downloads/impressions/[a-zA-Z0-9_-]+\.' + extension, photo['src']) or not isinstance(photo.get('thumb'), str) or not re.fullmatch(r'/downloads/impressions/[a-zA-Z0-9_-]+\.webp', photo['thumb']) or not isinstance(photo.get('caption', ''), str) or len(photo.get('caption', '')) > 300:
                     raise ValueError('Foto oder Bildbeschreibung ungültig.')
-                clean.append({field: photo.get(field, '') for field in ('src', 'thumb', 'caption')})
+                item = {field: photo.get(field, '') for field in ('src', 'thumb', 'caption')}
+                if kind == 'video':
+                    item['kind'] = 'video'
+                clean.append(item)
             data = {'text': data.get('text', ''), 'published': data['published'], 'photos': clean}
         database.execute('INSERT OR REPLACE INTO documents VALUES (?, ?, ?)', (collection, identifier, json.dumps(data, ensure_ascii=False)))
 

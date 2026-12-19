@@ -17,16 +17,17 @@ async function request(url, data) {
     return result;
 }
 
-function safePhoto(url) {
-    return typeof url === 'string' && /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.webp$/.test(url);
+function safePhoto(url, video = false) {
+    return typeof url === 'string' && (video ? /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.(mp4|webm)$/ : /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.webp$/).test(url);
 }
 
 function photoFigure(photo) {
     const figure = document.createElement('figure');
-    if (!safePhoto(photo.thumb) || !safePhoto(photo.src)) return figure;
+    const video = photo.kind === 'video';
+    if (!safePhoto(photo.thumb) || !safePhoto(photo.src, video)) return figure;
     const button = document.createElement('button');
     button.type = 'button';
-    button.setAttribute('aria-label', photo.caption ? `Foto öffnen: ${photo.caption}` : 'Foto vergrößern');
+    button.setAttribute('aria-label', photo.caption ? `${video ? 'Video' : 'Foto'} öffnen: ${photo.caption}` : video ? 'Video öffnen' : 'Foto vergrößern');
     const image = document.createElement('img');
     image.src = photo.thumb;
     image.alt = photo.caption || 'Impression aus der Lichternacht';
@@ -35,8 +36,18 @@ function photoFigure(photo) {
     image.width = 480;
     image.height = 360;
     button.append(image);
+    if (video) {
+        const label = document.createElement('span');
+        label.textContent = '▶ Video öffnen';
+        button.append(label);
+    }
     button.onclick = () => {
-        byId('large-photo').src = photo.src;
+        byId('large-photo').hidden = video;
+        byId('large-video').hidden = !video;
+        if (video) {
+            byId('large-video').poster = photo.thumb;
+            byId('large-video').src = photo.src;
+        } else byId('large-photo').src = photo.src;
         byId('large-photo').alt = photo.caption || image.alt;
         byId('large-caption').textContent = photo.caption || '';
         byId('lightbox').showModal();
@@ -61,11 +72,16 @@ async function showPublic() {
     }
     if (!selected && year) result = await request(`./api/impressions?year=${year}`);
     const album = result.album;
+    const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'robots' }));
+    robots.content = album && !new URLSearchParams(location.search).has('admin') ? 'index,follow' : 'noindex,follow';
     byId('album').hidden = !album;
     byId('status').textContent = album ? '' : 'Hier erscheinen künftig unsere Rückblicke. Aktuell ist für dieses Jahr noch nichts veröffentlicht.';
     if (!album) return;
     document.querySelector('h1').textContent = `Impressionen aus der Lichternacht ${year}`;
     document.title = `Impressionen ${year} – Lichternacht Bechhofen`;
+    const canonical = document.querySelector('link[rel="canonical"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
+    canonical.href = `https://lichternacht-bechhofen.de/impressionen.html?year=${encodeURIComponent(year)}`;
+    document.querySelector('meta[name="description"]').content = album.text.trim().slice(0, 155) || `Fotos und Videos aus der Lichternacht ${year} in Bechhofen.`;
     byId('story').textContent = album.text;
     byId('photos').replaceChildren(...album.photos.map(photoFigure));
 }
@@ -77,7 +93,7 @@ function renderEditor() {
     draft.photos.forEach((photo, index) => {
         const figure = photoFigure(photo);
         const label = document.createElement('label');
-        label.textContent = `Bildbeschreibung ${index + 1}`;
+        label.textContent = `${photo.kind === 'video' ? 'Videobeschreibung' : 'Bildbeschreibung'} ${index + 1}`;
         const input = document.createElement('input');
         input.maxLength = 300;
         input.value = photo.caption;
@@ -89,7 +105,7 @@ function renderEditor() {
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = title;
-            button.setAttribute('aria-label', `${title}: Foto ${index + 1}`);
+            button.setAttribute('aria-label', `${title}: ${photo.kind === 'video' ? 'Video' : 'Foto'} ${index + 1}`);
             button.disabled = delta !== 0 && (index + delta < 0 || index + delta >= draft.photos.length);
             button.onclick = () => {
                 draft.text = byId('text').value;
@@ -148,6 +164,50 @@ async function uploadImage(file, size) {
 
 byId('close-photo').onclick = () => byId('lightbox').close();
 byId('lightbox').addEventListener('close', () => byId('large-photo').removeAttribute('src'));
+byId('lightbox').addEventListener('close', () => {
+    const video = byId('large-video');
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+});
+
+async function uploadVideo(file) {
+    if (file.size > 50 * 1024 * 1024) throw new Error('Video größer als 50 MB. Bitte vorher komprimieren.');
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    let timer;
+    try {
+        const loaded = new Promise((resolve, reject) => {
+            timer = setTimeout(() => reject(new Error('Video konnte nicht gelesen werden.')), 20000);
+            video.onloadeddata = resolve;
+            video.onerror = () => reject(new Error('Video ist nicht abspielbar. Bitte ein kompatibles MP4 oder WebM verwenden.'));
+        });
+        video.preload = 'auto';
+        video.src = url;
+        await loaded;
+        clearTimeout(timer);
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+        canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.8));
+        if (!blob) throw new Error('Video-Vorschaubild konnte nicht erstellt werden.');
+        const thumb = await uploadImage(blob, 480);
+        const response = await fetch('./api/impression-video', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type }, body: file, signal: AbortSignal.timeout(180000) });
+        const result = await response.json();
+        if (!response.ok || !safePhoto(result.url, true)) throw new Error(result.error || 'Video-Upload fehlgeschlagen.');
+        return { kind: 'video', src: result.url, thumb, caption: '' };
+    } finally {
+        clearTimeout(timer);
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        URL.revokeObjectURL(url);
+    }
+}
 window.addEventListener('beforeunload', event => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } });
 
 async function start() {
@@ -188,18 +248,23 @@ async function start() {
         const files = [...byId('upload').files];
         void withBusy(async () => {
             if (loadedYear !== byId('year').value) throw new Error('Bitte das gewählte Jahr zuerst öffnen.');
-            if (draft.photos.length + files.length > 60) throw new Error('Höchstens 60 Fotos je Jahr.');
+            if (draft.photos.length + files.length > 60) throw new Error('Höchstens 60 Fotos oder Videos je Jahr.');
             draft.text = byId('text').value;
             draft.published = byId('published').checked;
             try {
                 for (const file of files) {
+                    if (['video/mp4', 'video/webm'].includes(file.type)) {
+                        draft.photos.push(await uploadVideo(file));
+                        dirty = true;
+                        continue;
+                    }
                     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Bitte JPEG, PNG oder WebP mit höchstens 20 MB auswählen.');
                     const thumb = await uploadImage(file, 480);
                     const src = await uploadImage(file, 1600);
                     draft.photos.push({ thumb, src, caption: '' });
                     dirty = true;
                 }
-                byId('editor-status').textContent = 'Fotos vorbereitet. Zum Übernehmen bitte speichern.';
+                byId('editor-status').textContent = 'Medien vorbereitet. Zum Übernehmen bitte speichern.';
             } finally { renderEditor(); byId('upload').value = ''; }
         });
     };

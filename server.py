@@ -678,6 +678,25 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
                 flyer_file.write(pdf_data)
             self._send_json(200, {"ok": True, "url": f"/downloads/flyers/{filename}"})
             return
+        if image_endpoint == '/api/impression-video':
+            if not self._verify_admin_token():
+                return self._send_json(403, {'ok': False, 'error': 'Admin-Anmeldung ungültig'})
+            content_type = self.headers.get('Content-Type', '').split(';')[0].strip().lower()
+            extension = {'video/mp4': 'mp4', 'video/webm': 'webm'}.get(content_type)
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+            except ValueError:
+                length = 0
+            if not extension or not 0 < length <= 50 * 1024 * 1024:
+                return self._send_json(400, {'ok': False, 'error': 'Bitte MP4 oder WebM mit höchstens 50 MB verwenden.'})
+            content = self.rfile.read(length)
+            valid = (extension == 'mp4' and content[4:8] == b'ftyp') or (extension == 'webm' and content.startswith(b'\x1aE\xdf\xa3'))
+            if len(content) != length or not valid:
+                return self._send_json(400, {'ok': False, 'error': 'Ungültige Videodatei.'})
+            filename = f'video-{int(time.time())}-{secrets.token_hex(6)}.{extension}'
+            with open(os.path.join(IMPRESSION_IMAGE_DIR, filename), 'wb') as output:
+                output.write(content)
+            return self._send_json(200, {'ok': True, 'url': '/downloads/impressions/' + filename})
         if image_endpoint in ('/api/station-image', '/api/event-image', '/api/impression-image'):
             if not self._verify_admin_token():
                 self._send_json(403, {"ok": False, "error": "Admin-Anmeldung ungültig"})
@@ -882,6 +901,17 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
                 user = self._verified_firebase_user
                 LocalDatabase(LOCAL_DATABASE_PATH).write('set', 'users', str(user['localId']), {'email': user.get('email', ''), 'uid': user['localId']}, True)
             return self._send_json(200, {'ok': True, 'isAdmin': is_admin})
+        if parsed_path.path == '/api/impressions-sitemap.xml':
+            rows = LocalDatabase(LOCAL_DATABASE_PATH).records('impressions') if LOCAL_DATABASE_ENABLED else []
+            urls = ''.join('<url><loc>https://lichternacht-bechhofen.de/impressionen.html?year=' + row['id'] + '</loc></url>' for row in rows if re.fullmatch(r'20[0-9]{2}', row['id']) and row['data'].get('published') is True)
+            content = ('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + '</urlset>').encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/xml; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+            return
         if parsed_path.path == '/api/impressions':
             if not LOCAL_DATABASE_ENABLED:
                 return self._send_json(200, {'years': [], 'album': None})
