@@ -8,7 +8,7 @@ const checkOnly = process.argv.includes('--check');
 const jsFiles = (await readdir(path.join(root, 'js')))
     .filter(file => file.endsWith('.js'))
     .map(file => path.join('js', file));
-const htmlFiles = ['index.html', 'help.html', 'datenschutz.html', 'gewinnspiel.html', 'impressum.html'];
+const htmlFiles = ['index.html', 'help.html', 'datenschutz.html', 'gewinnspiel.html', 'impressum.html', 'impressionen.html'];
 const files = [...htmlFiles, 'main.js', 'service-worker.js', ...jsFiles];
 const stale = [];
 

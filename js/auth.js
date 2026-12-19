@@ -1,8 +1,8 @@
 import { state } from './state.js';
-import { showToast } from './utils.js?v=1.4.343';
-import { loadData } from './data.js?v=1.4.343';
-import { refreshMapMarkers } from './maplibre-map.js?v=1.4.343';
-import { renderTimeline } from './ui.js?v=1.4.343';
+import { showToast } from './utils.js?v=1.4.344';
+import { loadData } from './data.js?v=1.4.344';
+import { refreshMapMarkers } from './maplibre-map.js?v=1.4.344';
+import { renderTimeline } from './ui.js?v=1.4.344';
 
 function setLoginError(message = '') {
     const errorElement = document.getElementById('login-error');

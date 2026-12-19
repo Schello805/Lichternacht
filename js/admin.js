@@ -1,20 +1,20 @@
 
 import { state } from './state.js';
-import { buildUsageSummary as buildAnalysis, renderUsageDashboard, usageSummaryToText } from './usage-analytics.js?v=1.4.343';
-import { getCalendarEventWindow } from './event-calendar.js?v=1.4.343';
-import { isStationCancelled, countAvailableStations } from './station-status.js?v=1.4.343';
-import { metricsChart, historySummary } from './metrics-history.js?v=1.4.343';
-import { loadStationActivityReport } from './station-activity.js?v=1.4.343';
-import { getStationNumber, compareStationNumbers, normalizeStationNumber } from './station-number.js?v=1.4.343';
-import { canUseFirestore, noteFirestoreError } from './firebase-quota.js?v=1.4.343';
-import { showToast, parseEventWindowConfig, formatEventWindowDe } from './utils.js?v=1.4.343';
-import { saveData, seedStations, seedEvents } from './data.js?v=1.4.343';
-import { parseCsv, parseLocalizedNumber, toCsv } from './csv.js?v=1.4.343';
+import { buildUsageSummary as buildAnalysis, renderUsageDashboard, usageSummaryToText } from './usage-analytics.js?v=1.4.344';
+import { getCalendarEventWindow } from './event-calendar.js?v=1.4.344';
+import { isStationCancelled, countAvailableStations } from './station-status.js?v=1.4.344';
+import { metricsChart, historySummary } from './metrics-history.js?v=1.4.344';
+import { loadStationActivityReport } from './station-activity.js?v=1.4.344';
+import { getStationNumber, compareStationNumbers, normalizeStationNumber } from './station-number.js?v=1.4.344';
+import { canUseFirestore, noteFirestoreError } from './firebase-quota.js?v=1.4.344';
+import { showToast, parseEventWindowConfig, formatEventWindowDe } from './utils.js?v=1.4.344';
+import { saveData, seedStations, seedEvents } from './data.js?v=1.4.344';
+import { parseCsv, parseLocalizedNumber, toCsv } from './csv.js?v=1.4.344';
 import { validateStations, validateEvents } from './validate.js';
-import { buildUsageSummaryEmailHtml } from './email.js?v=1.4.343';
-import { recordAuditEvent } from './audit.js?v=1.4.343';
-import { applyLikesResetToken } from './client-reset.js?v=1.4.343';
-import { beginStandaloneRestroomPlacement, beginStandaloneParkingPlacement, refreshStandaloneRestroomMarkers, refreshStandaloneParkingMarkers } from './maplibre-map.js?v=1.4.343';
+import { buildUsageSummaryEmailHtml } from './email.js?v=1.4.344';
+import { recordAuditEvent } from './audit.js?v=1.4.344';
+import { applyLikesResetToken } from './client-reset.js?v=1.4.344';
+import { beginStandaloneRestroomPlacement, beginStandaloneParkingPlacement, refreshStandaloneRestroomMarkers, refreshStandaloneParkingMarkers } from './maplibre-map.js?v=1.4.344';
 
 console.log("js/admin.js module loaded"); // DEBUG
 
@@ -1040,6 +1040,7 @@ function getStoredAssetType(url) {
         if (parsed.origin !== window.location.origin) return null;
         if (/^\/downloads\/stations\/[a-zA-Z0-9_-]+\.webp$/i.test(parsed.pathname)) return 'station-image';
         if (/^\/downloads\/events\/[a-zA-Z0-9_-]+\.webp$/i.test(parsed.pathname)) return 'event-image';
+        if (/^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.webp$/i.test(parsed.pathname)) return 'impression-image';
         if (/^\/downloads\/flyers\/[a-zA-Z0-9_-]+\.pdf$/i.test(parsed.pathname)) return 'flyer';
     } catch (error) { }
     return null;
@@ -1077,6 +1078,12 @@ async function collectStoredBackupAssets(backup) {
 
     for (const station of backup.stations) await addAsset(station?.image);
     for (const event of backup.events) await addAsset(event?.image);
+    for (const album of backup.localDocuments?.impressions || []) {
+        for (const photo of album.data.photos || []) {
+            await addAsset(photo.src);
+            await addAsset(photo.thumb);
+        }
+    }
     await addAsset(backup.downloads?.flyer1, 'flyer1');
     await addAsset(backup.downloads?.flyer2, 'flyer2');
     return assets;
@@ -1240,7 +1247,7 @@ function loadExcelJs() {
     if (excelJsPromise) return excelJsPromise;
     excelJsPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'vendor/exceljs/exceljs.min.js?v=1.4.343';
+        script.src = 'vendor/exceljs/exceljs.min.js?v=1.4.344';
         script.onload = () => window.ExcelJS ? resolve(window.ExcelJS) : reject(new Error('Excel-Modul konnte nicht gestartet werden.'));
         script.onerror = () => reject(new Error('Excel-Modul konnte nicht geladen werden.'));
         document.head.appendChild(script);
@@ -1840,9 +1847,9 @@ export function downloadDataJs() {
     };
     
     const content = `import { state } from './state.js';
-import { showToast } from './utils.js?v=1.4.343';
-import { refreshMapMarkers } from './maplibre-map.js?v=1.4.343';
-import { renderList, renderTimeline } from './ui.js?v=1.4.343';
+import { showToast } from './utils.js?v=1.4.344';
+import { refreshMapMarkers } from './maplibre-map.js?v=1.4.344';
+import { renderList, renderTimeline } from './ui.js?v=1.4.344';
 
 export const seedStations = ${JSON.stringify(data.stations, null, 4)};
 

@@ -32,6 +32,8 @@ PORT = int(os.environ.get('PORT', '8000'))
 UPLOAD_DIR = os.path.join(BASE_DIR, 'downloads')
 STATION_IMAGE_DIR = os.path.join(UPLOAD_DIR, 'stations')
 EVENT_IMAGE_DIR = os.path.join(UPLOAD_DIR, 'events')
+IMPRESSION_IMAGE_DIR = os.path.join(UPLOAD_DIR, 'impressions')
+os.makedirs(IMPRESSION_IMAGE_DIR, exist_ok=True)
 FLYER_DIR = os.path.join(UPLOAD_DIR, 'flyers')
 LOG_DIR = 'logs'
 PRIVATE_DIR = os.path.join(BASE_DIR, '.private')
@@ -676,7 +678,7 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
                 flyer_file.write(pdf_data)
             self._send_json(200, {"ok": True, "url": f"/downloads/flyers/{filename}"})
             return
-        if image_endpoint in ('/api/station-image', '/api/event-image'):
+        if image_endpoint in ('/api/station-image', '/api/event-image', '/api/impression-image'):
             if not self._verify_admin_token():
                 self._send_json(403, {"ok": False, "error": "Admin-Anmeldung ungültig"})
                 return
@@ -703,6 +705,8 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
                 return
             target_dir = EVENT_IMAGE_DIR if is_event else STATION_IMAGE_DIR
             target_url_dir = 'events' if is_event else 'stations'
+            if image_endpoint == '/api/impression-image':
+                target_dir, target_url_dir = IMPRESSION_IMAGE_DIR, 'impressions'
             with open(os.path.join(target_dir, filename), 'wb') as image_file:
                 image_file.write(image_data)
             self._send_json(200, {"ok": True, "url": f"/downloads/{target_url_dir}/{filename}"})
@@ -878,6 +882,13 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
                 user = self._verified_firebase_user
                 LocalDatabase(LOCAL_DATABASE_PATH).write('set', 'users', str(user['localId']), {'email': user.get('email', ''), 'uid': user['localId']}, True)
             return self._send_json(200, {'ok': True, 'isAdmin': is_admin})
+        if parsed_path.path == '/api/impressions':
+            if not LOCAL_DATABASE_ENABLED:
+                return self._send_json(200, {'years': [], 'album': None})
+            rows = LocalDatabase(LOCAL_DATABASE_PATH).records('impressions')
+            visible = {row['id']: row['data'] for row in rows if row['data'].get('published') is True}
+            year = (urllib.parse.parse_qs(parsed_path.query).get('year') or [''])[0]
+            return self._send_json(200, {'years': sorted(visible, reverse=True), 'album': visible.get(year)})
         if parsed_path.path == '/api/local-data':
             if not LOCAL_DATABASE_ENABLED:
                 return self._send_json(404, {'ok': False})
@@ -892,7 +903,7 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
                     return self._send_json(200, {'ok': True, 'stations': LocalDatabase(LOCAL_DATABASE_PATH).activity_summary(report)})
                 if collection:
                     public = {'stations', 'events', 'config', 'broadcast', 'globalConfig', 'stats'}
-                    private = {'checkins', 'checkinDiagnostics', 'auditLogs', 'users', 'reports', 'globalAdmins', 'presence'}
+                    private = {'impressions', 'checkins', 'checkinDiagnostics', 'auditLogs', 'users', 'reports', 'globalAdmins', 'presence'}
                     if collection not in public | private:
                         return self._send_json(400, {'ok': False, 'error': 'Unbekannte Datensammlung'})
                     if collection == 'presence' and (params.get('count') or [''])[0] == 'true':

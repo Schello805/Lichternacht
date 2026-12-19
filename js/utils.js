@@ -1,6 +1,6 @@
 import { state } from './state.js';
-import { isStationCancelled } from './station-status.js?v=1.4.343';
-import { getStationNumber } from './station-number.js?v=1.4.343';
+import { isStationCancelled } from './station-status.js?v=1.4.344';
+import { getStationNumber } from './station-number.js?v=1.4.344';
 
 const VISITED_KEY = 'visited_stations';
 const VISITED_LOG_KEY = 'visited_station_log';

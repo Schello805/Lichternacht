@@ -1,0 +1,51 @@
+# Jahresrückblicke
+
+Nach dem Update: Admin-Konsole → **Impressionen verwalten**. Die bestehende
+Admin-Anmeldung wird verwendet, kein zusätzliches Konto oder externer Dienst.
+Eine aktive lokale Datenbank und lokale Anmeldung sind erforderlich.
+
+1. Jahr wählen und **Jahr öffnen / neu anlegen** anklicken (2000–2099).
+2. Rückblicktext und Fotos ergänzen. JPEG, PNG oder WebP bis 20 MB je Original;
+   höchstens 60 Fotos je Jahr. Der Browser erzeugt WebP-Vorschaubilder (max. 480 px)
+   und große Ansichten (max. 1600 px), jeweils höchstens 2 MB. Originale werden
+   nicht hochgeladen; Canvas-Neucodierung entfernt die ursprünglichen Metadaten.
+3. Bildbeschreibungen eintragen, Reihenfolge ändern oder Fotos entfernen.
+4. **Speichern** hält den Rückblick als Entwurf. Mit **Öffentlich anzeigen** und
+   erneutem Speichern wird er veröffentlicht. Diese Markierung ausschalten und
+   speichern, um den Rückblick wieder aus der öffentlichen Jahresliste zu nehmen.
+5. **Jahresrückblick löschen** entfernt Text und Fotozuordnungen nach Bestätigung.
+   Noch ungespeicherte Änderungen sind nur im aktuellen Tab vorhanden.
+
+Öffentlicher Einstieg: Hilfe/Infobereich → **Impressionen aus der Lichternacht**.
+Einzelne Jahre sind über `impressionen.html?year=2026` direkt verlinkbar.
+Ohne veröffentlichte Inhalte erscheint eine neutrale Leermeldung. Es werden
+keine Beispielbilder oder erfundenen Veranstaltungsberichte veröffentlicht.
+
+## Trennung von der Kern-App
+
+`impressionen.html` lädt nur eigenes CSS und `js/impressions.js`, lokale Fonts
+und die Galerie-API. Kein Kartenmodul, kein Firebase-Modul und kein Haupt-App-Code.
+Umgekehrt enthält die Kern-App keinen Galerie-Import und keine Galerie-Abfrage:
+nur normale Links im Infobereich und der Admin-Konsole. Die Daten liegen separat
+in SQLite-`documents`, Sammlung `impressions`, nicht im Start-Snapshot.
+Vorschaubilder verwenden Lazy Loading; große Fotos erst nach bewusstem Öffnen.
+Diese Trennung wird durch einen Browser-Netzwerktest überprüft. Es gibt keine
+zusätzliche wiederkehrende Hintergrundabfrage für Impressionen.
+
+## Rechte, Sicherung und Dateien
+
+Nur Admins dürfen lesen/bearbeiten, was als Entwurf gespeichert wurde, und Fotos
+hochladen. Die öffentliche API liefert nur veröffentlichte Rückblicke. Texte und
+Beschriftungen sind Klartext, kein HTML; Bildpfade sind serverseitig beschränkt.
+Nur Fotos hochladen, deren Veröffentlichung und Personenabbildung geklärt sind.
+Hochgeladene Bilddateien sind mit ihrer URL öffentlich abrufbar, auch wenn ein
+Entwurf nicht in der Jahresliste steht. Entwürfe sind kein vertraulicher Dateisafe.
+
+Die lokale Komplettsicherung enthält die Galerie-Dokumente sowie alle darin
+referenzierten Vorschaubilder und großen Ansichten. Der Server-Importer stellt
+beides wieder her. Bestehende reine Stations-/Programmtabellen bleiben unverändert.
+Die geschützte Serversicherung des gesamten Downloads-Verzeichnisses umfasst auch
+`downloads/impressions`. Entfernen eines Fotos oder Jahres löscht bewusst keine
+Dateien von der Festplatte: vorhandene Backups und ältere Links bleiben erhalten.
+Auch abgebrochene Uploads können nicht referenzierte Dateien hinterlassen. Eine
+spätere manuelle Bereinigung muss Referenzen und Sicherungen berücksichtigen.
