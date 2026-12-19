@@ -5,6 +5,8 @@
 # files, logs and repository metadata from ever being served by Apache.
 Options -Indexes
 AddType font/woff2 .woff2
+AddType video/mp4 .mp4
+AddType video/webm .webm
 
 <If "%{REQUEST_URI} =~ m#(?i)(?:/\.[^/]*|/(?:logs|node_modules|scripts|server|tests)(?:/|$))#">
   Require all denied

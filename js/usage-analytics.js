@@ -1,5 +1,5 @@
-import { isStationCancelled } from './station-status.js?v=1.4.344';
-import { getStationNumber, compareStationNumbers } from './station-number.js?v=1.4.344';
+import { isStationCancelled } from './station-status.js?v=1.4.345';
+import { getStationNumber, compareStationNumbers } from './station-number.js?v=1.4.345';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const number = value => Number(value).toLocaleString('de-DE', { maximumFractionDigits: 1 });

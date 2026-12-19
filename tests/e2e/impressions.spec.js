@@ -48,6 +48,8 @@ test('public gallery isolates years, escapes text and loads large photos only on
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Impressionen aus der Lichternacht 2026');
     await expect(page.locator('#story')).toContainText('<script>kein HTML</script>');
     await expect(page.locator('#story script')).toHaveCount(0);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://lichternacht-bechhofen.de/impressionen.html?year=2026');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
     await expect(page.locator('#years a')).toHaveText(['2026', '2025']);
     await expect(page.locator('#photos img')).toHaveAttribute('loading', 'lazy');
     expect(requests.some(url => url.includes('/full.webp'))).toBe(false);
@@ -80,7 +82,7 @@ test('admin can publish drafts upload compressed photos caption reorder remove a
         return canvas.toDataURL('image/png').split(',')[1];
     });
     await page.locator('#upload').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
-    await expect(page.locator('#editor-status')).toContainText('Fotos vorbereitet');
+    await expect(page.locator('#editor-status')).toContainText('Medien vorbereitet');
     await page.getByLabel('Bildbeschreibung 2', { exact: true }).fill('Neues Bild');
     await page.getByRole('button', { name: 'Nach vorne: Foto 2', exact: true }).click();
     await expect(page.getByLabel('Bildbeschreibung 1', { exact: true })).toHaveValue('Neues Bild');
@@ -93,6 +95,63 @@ test('admin can publish drafts upload compressed photos caption reorder remove a
     await page.locator('#delete').click();
     await expect(page.locator('#editor-status')).toHaveText('Jahresrückblick gelöscht.');
     await expect(page.locator('#album')).toBeHidden();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,follow');
+});
+
+test('videos stay unloaded until opened and stop on close', async ({ page }) => {
+    const albums = await setup(page);
+    albums['2026'].published = true;
+    albums['2026'].photos = [{ kind: 'video', src: '/downloads/impressions/clip.mp4', thumb: photo.thumb, caption: 'Unser Film' }];
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    await page.goto('/impressionen.html?year=2026');
+    await expect(page.getByRole('button', { name: 'Video öffnen: Unser Film' })).toBeVisible();
+    expect(requests.some(url => url.endsWith('/clip.mp4'))).toBe(false);
+    await expect(page.locator('#large-video')).not.toHaveAttribute('src');
+    await page.getByRole('button', { name: 'Video öffnen: Unser Film' }).click();
+    await expect(page.locator('#large-video')).toBeVisible();
+    await expect(page.locator('#large-video')).toHaveAttribute('src', '/downloads/impressions/clip.mp4');
+    await expect(page.locator('#large-video')).toHaveAttribute('preload', 'none');
+    expect(await page.locator('#large-video').evaluate(video => video.controls && !video.autoplay && video.paused)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#large-video')).not.toHaveAttribute('src');
+});
+
+test('admin uploads a video with a generated thumbnail and preserves its type', async ({ page }) => {
+    const albums = await setup(page, true);
+    let uploaded = false;
+    await page.route('**/api/impression-video', async route => {
+        expect(route.request().headers()['content-type']).toBe('video/webm');
+        expect(route.request().postDataBuffer().length).toBeGreaterThan(0);
+        uploaded = true;
+        await route.fulfill({ json: { url: '/downloads/impressions/movie.webm' } });
+    });
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    const bytes = await page.evaluate(async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 32;
+        const stream = canvas.captureStream(10);
+        const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+        const chunks = [];
+        const done = new Promise(resolve => {
+            recorder.ondataavailable = event => chunks.push(event.data);
+            recorder.onstop = async () => resolve(Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer())));
+        });
+        recorder.start();
+        canvas.getContext('2d').fillRect(0, 0, 32, 32);
+        await new Promise(resolve => setTimeout(resolve, 300));
+        recorder.stop();
+        const result = await done;
+        stream.getTracks().forEach(track => track.stop());
+        return result;
+    });
+    await page.locator('#upload').setInputFiles({ name: 'movie.webm', mimeType: 'video/webm', buffer: Buffer.from(bytes) });
+    await expect(page.locator('#editor-status')).toContainText('Medien vorbereitet');
+    expect(uploaded).toBe(true);
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Entwurf gespeichert');
+    expect(albums['2026'].photos[1]).toMatchObject({ kind: 'video', src: '/downloads/impressions/movie.webm', thumb: '/downloads/impressions/upload-1.webp' });
 });
 
 test('non-admin gets no editor and no draft', async ({ page }) => {

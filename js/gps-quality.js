@@ -1,4 +1,4 @@
-import { distanceMeters, stationCoordinates } from './round-trip.js?v=1.4.344';
+import { distanceMeters, stationCoordinates } from './round-trip.js?v=1.4.345';
 
 export function shouldMoveGpsMarker(previous, current) {
     const next = stationCoordinates(current);
