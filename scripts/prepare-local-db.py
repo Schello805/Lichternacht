@@ -13,7 +13,7 @@ def restore_assets(backup, root):
     root = Path(root).resolve()
     for asset in backup['assets']:
         path = urlparse(asset.get('sourceUrl', '')).path
-        if not re.fullmatch(r'/downloads/(?:(?:stations|events|flyers|impressions)/[a-zA-Z0-9_-]+\.(?:webp|pdf)|impressions/[a-zA-Z0-9_-]+\.(?:mp4|webm))', path):
+        if not re.fullmatch(r'/downloads/(?:(?:stations|events|flyers|impressions)/[a-zA-Z0-9_-]+\.(?:webp|pdf)|impressions/[a-zA-Z0-9_-]+\.(?:mp4|webm|jpg))', path):
             raise ValueError('Unzulässiger Dateipfad in der Sicherung.')
         destination = root / path.lstrip('/')
         if not destination.resolve().is_relative_to(root / 'downloads') or destination.is_symlink():

@@ -1,4 +1,5 @@
-import { renderImpressionText } from './impression-text.js?v=1.4.346';
+import { renderImpressionText } from './impression-text.js?v=1.4.347';
+import { compressImpressionCanvas } from './impression-image.js?v=1.4.347';
 
 const byId = id => document.getElementById(id);
 let draft = { text: '', textFormat: 'markdown', published: false, photos: [] };
@@ -20,7 +21,7 @@ async function request(url, data) {
 }
 
 function safePhoto(url, video = false) {
-    return typeof url === 'string' && (video ? /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.(mp4|webm)$/ : /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.webp$/).test(url);
+    return typeof url === 'string' && (video ? /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.(mp4|webm)$/ : /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.(webp|jpg)$/).test(url);
 }
 
 function photoFigure(photo) {
@@ -157,9 +158,8 @@ async function uploadImage(file, size) {
         canvas.width = Math.max(1, Math.round(bitmap.width * scale));
         canvas.height = Math.max(1, Math.round(bitmap.height * scale));
         canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.8));
-        if (!blob || blob.type !== 'image/webp' || blob.size > 2 * 1024 * 1024) throw new Error('Foto konnte nicht ausreichend komprimiert werden.');
-        const response = await fetch('./api/impression-image', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'image/webp' }, body: blob, signal: AbortSignal.timeout(30000) });
+        const blob = await compressImpressionCanvas(canvas);
+        const response = await fetch('./api/impression-image', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob, signal: AbortSignal.timeout(30000) });
         const result = await response.json();
         if (!response.ok || !safePhoto(result.url)) throw new Error(result.error || 'Foto-Upload fehlgeschlagen.');
         return result.url;
@@ -197,8 +197,7 @@ async function uploadVideo(file) {
         canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
         canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
         canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.8));
-        if (!blob) throw new Error('Video-Vorschaubild konnte nicht erstellt werden.');
+        const blob = await compressImpressionCanvas(canvas);
         const thumb = await uploadImage(blob, 480);
         const response = await fetch('./api/impression-video', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type }, body: file, signal: AbortSignal.timeout(180000) });
         const result = await response.json();
