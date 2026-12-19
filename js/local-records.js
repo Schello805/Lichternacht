@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { getStationActivityToken } from './station-activity.js?v=1.4.346';
+import { getStationActivityToken } from './station-activity.js?v=1.4.347';
 
 export function installLocalRecords(appId) {
     const core = { ...state.fb };

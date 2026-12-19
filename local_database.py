@@ -156,8 +156,8 @@ class LocalDatabase:
                 if not isinstance(photo, dict):
                     raise ValueError('Medium ungültig.')
                 kind = photo.get('kind', 'image')
-                extension = r'(?:mp4|webm)' if kind == 'video' else 'webp'
-                if kind not in ('image', 'video') or not isinstance(photo.get('src'), str) or not re.fullmatch(r'/downloads/impressions/[a-zA-Z0-9_-]+\.' + extension, photo['src']) or not isinstance(photo.get('thumb'), str) or not re.fullmatch(r'/downloads/impressions/[a-zA-Z0-9_-]+\.webp', photo['thumb']) or not isinstance(photo.get('caption', ''), str) or len(photo.get('caption', '')) > 300:
+                extension = r'(?:mp4|webm)' if kind == 'video' else r'(?:webp|jpg)'
+                if kind not in ('image', 'video') or not isinstance(photo.get('src'), str) or not re.fullmatch(r'/downloads/impressions/[a-zA-Z0-9_-]+\.' + extension, photo['src']) or not isinstance(photo.get('thumb'), str) or not re.fullmatch(r'/downloads/impressions/[a-zA-Z0-9_-]+\.(?:webp|jpg)', photo['thumb']) or not isinstance(photo.get('caption', ''), str) or len(photo.get('caption', '')) > 300:
                     raise ValueError('Foto oder Bildbeschreibung ungültig.')
                 item = {field: photo.get(field, '') for field in ('src', 'thumb', 'caption')}
                 if kind == 'video':

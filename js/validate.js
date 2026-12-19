@@ -1,5 +1,5 @@
-import { normalizeStationNumber } from './station-number.js?v=1.4.346';
-import { isValidEventDurationMinutes } from './event-duration.js?v=1.4.346';
+import { normalizeStationNumber } from './station-number.js?v=1.4.347';
+import { isValidEventDurationMinutes } from './event-duration.js?v=1.4.347';
 
 function isNonEmptyString(value) {
     return typeof value === 'string' && value.trim().length > 0;

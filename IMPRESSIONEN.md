@@ -7,7 +7,9 @@ Eine aktive lokale Datenbank und lokale Anmeldung sind erforderlich.
 1. Jahr wählen und **Jahr öffnen / neu anlegen** anklicken (2000–2099).
 2. Rückblicktext und Fotos ergänzen. JPEG, PNG oder WebP bis 20 MB je Original;
    höchstens 60 Fotos und Videos zusammen je Jahr. Der Browser erzeugt WebP-Vorschaubilder (max. 480 px)
-   und große Ansichten (max. 1600 px), jeweils höchstens 2 MB. Originale werden
+   und große Ansichten (max. 1600 px), jeweils höchstens 2 MB. Wenn der Browser
+   kein WebP erstellen kann, wird JPEG mit weißem Transparenz-Hintergrund erzeugt.
+   Bei Bedarf werden Qualität und Abmessungen weiter reduziert. Originale werden
    nicht hochgeladen; Canvas-Neucodierung entfernt die ursprünglichen Metadaten.
    Videos: MP4 oder WebM bis 50 MB, mit automatisch erzeugtem Vorschaubild.
    Empfehlung: MP4 mit H.264/AAC für breite Geräteunterstützung. Videos werden

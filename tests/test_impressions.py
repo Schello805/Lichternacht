@@ -75,6 +75,27 @@ class ImpressionsTest(unittest.TestCase):
         self.assertEqual((root / 'downloads/impressions/full.webp').read_bytes(), b'RIFF0000WEBP')
         db_tests.importer.restore_assets({'assets': [{'sourceUrl': '/downloads/impressions/clip.mp4', 'base64': 'AAAAAGZ0eXA='}]}, root)
         self.assertEqual((root / 'downloads/impressions/clip.mp4').read_bytes(), b'\x00\x00\x00\x00ftyp')
+        db_tests.importer.restore_assets({'assets': [{'sourceUrl': '/downloads/impressions/fallback.jpg', 'base64': '/9j//9k='}]}, root)
+        self.assertEqual((root / 'downloads/impressions/fallback.jpg').read_bytes(), b'\xff\xd8\xff\xff\xd9')
+
+    def test_jpeg_fallback_is_accepted_only_for_impression_uploads(self):
+        folder = Path(self.directory.name) / 'jpeg'
+        folder.mkdir()
+        with patch.object(api_tests.server, 'IMPRESSION_IMAGE_DIR', str(folder)):
+            for endpoint, content, status in [('/api/impression-image', b'\xff\xd8\xff\xff\xd9', 200), ('/api/impression-image', b'not a jpeg', 400), ('/api/impression-image', b'\xff\xd8\xff', 400), ('/api/station-image', b'\xff\xd8\xff\xff\xd9', 400), ('/api/event-image', b'\xff\xd8\xff\xff\xd9', 400)]:
+                handler = self.handler(endpoint, user='admin', admin=True)
+                handler.headers = {'Content-Type': 'image/jpeg', 'Content-Length': str(len(content))}
+                handler.rfile = io.BytesIO(content)
+                handler.do_POST()
+                self.assertEqual(handler.responses[0][0], status)
+                if status == 200:
+                    self.assertTrue(handler.responses[0][1]['url'].endswith('.jpg'))
+            self.assertEqual(len(list(folder.iterdir())), 1)
+
+    def test_jpeg_gallery_paths_and_video_thumbnails_are_preserved(self):
+        photos = [{'src': '/downloads/impressions/full.jpg', 'thumb': '/downloads/impressions/thumb.jpg', 'caption': 'Fallback'}, {'kind': 'video', 'src': '/downloads/impressions/video.mp4', 'thumb': '/downloads/impressions/video.jpg', 'caption': ''}]
+        self.database.write('set', 'impressions', '2026', {**self.album, 'photos': photos})
+        self.assertEqual(self.database.records('impressions')[0]['data']['photos'], photos)
 
     def test_video_schema_restricts_paths_and_kind(self):
         video = {'kind': 'video', 'src': '/downloads/impressions/clip.webm', 'thumb': '/downloads/impressions/thumb.webp', 'caption': 'Film'}

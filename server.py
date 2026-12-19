@@ -701,7 +701,9 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
             if not self._verify_admin_token():
                 self._send_json(403, {"ok": False, "error": "Admin-Anmeldung ungültig"})
                 return
-            if self.headers.get('Content-Type', '').split(';')[0].strip().lower() != 'image/webp':
+            content_type = self.headers.get('Content-Type', '').split(';')[0].strip().lower()
+            jpeg = image_endpoint == '/api/impression-image' and content_type == 'image/jpeg'
+            if content_type != 'image/webp' and not jpeg:
                 self._send_json(400, {"ok": False, "error": "Nur optimierte WebP-Bilder sind erlaubt"})
                 return
             try:
@@ -717,10 +719,12 @@ class CustomHandler(http.server.SimpleHTTPRequestHandler):
             query_key = 'event' if is_event else 'station'
             fallback_id = 'event' if is_event else 'station'
             content_id = re.sub(r'[^a-zA-Z0-9_-]', '-', str((query.get(query_key) or [fallback_id])[0]))[:40] or fallback_id
-            filename = f"{content_id}-{int(time.time())}-{secrets.token_hex(6)}.webp"
+            extension = 'jpg' if jpeg else 'webp'
+            filename = f"{content_id}-{int(time.time())}-{secrets.token_hex(6)}.{extension}"
             image_data = self.rfile.read(length)
-            if not image_data.startswith(b'RIFF') or image_data[8:12] != b'WEBP':
-                self._send_json(400, {"ok": False, "error": "Ungültige WebP-Datei"})
+            valid = image_data.startswith(b'\xff\xd8\xff') and image_data.endswith(b'\xff\xd9') if jpeg else image_data.startswith(b'RIFF') and image_data[8:12] == b'WEBP'
+            if len(image_data) != length or not valid:
+                self._send_json(400, {"ok": False, "error": "Ungültige Bilddatei"})
                 return
             target_dir = EVENT_IMAGE_DIR if is_event else STATION_IMAGE_DIR
             target_url_dir = 'events' if is_event else 'stations'

@@ -187,7 +187,42 @@ test('core app startup requests neither gallery data nor gallery code or photos'
     await page.route('**/config.js*', route => route.fulfill({ contentType: 'text/javascript', body: `var __firebase_config = '{"apiKey":""}'; var __app_id = 'e2e-test';` }));
     await page.goto('/index.html');
     await page.waitForFunction(() => window.__appReady === true);
-    expect(requests.filter(url => /\/api\/impressions|\/downloads\/impressions|\/js\/impression(?:s|-text)\.js|\/css\/impressions\.css/.test(url))).toEqual([]);
+    expect(requests.filter(url => /\/api\/impressions|\/downloads\/impressions|\/js\/impression(?:s|-text|-image)\.js|\/css\/impressions\.css/.test(url))).toEqual([]);
+});
+
+test('photo upload works when the browser cannot encode WebP', async ({ page }) => {
+    const albums = await setup(page, true);
+    await page.addInitScript(() => {
+        const encode = HTMLCanvasElement.prototype.toBlob;
+        HTMLCanvasElement.prototype.toBlob = function(callback, type, quality) {
+            return encode.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality);
+        };
+    });
+    let uploads = 0;
+    await page.route('**/api/impression-image', route => {
+        expect(route.request().headers()['content-type']).toBe('image/jpeg');
+        const bytes = route.request().postDataBuffer();
+        expect([...bytes.subarray(0, 3)]).toEqual([255, 216, 255]);
+        expect(bytes.length).toBeLessThanOrEqual(2 * 1024 * 1024);
+        return route.fulfill({ json: { url: `/downloads/impressions/fallback-${++uploads}.jpg` } });
+    });
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    const png = await page.evaluate(() => {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 10;
+        return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await page.locator('#upload').setInputFiles({ name: 'safari.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await expect(page.locator('#editor-status')).toContainText('Medien vorbereitet');
+    expect(uploads).toBe(2);
+    await expect(page.locator('#edit-photos figure')).toHaveCount(2);
+    await page.locator('#published').check();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
+    expect(albums['2026'].photos[1]).toMatchObject({ src: '/downloads/impressions/fallback-2.jpg', thumb: '/downloads/impressions/fallback-1.jpg' });
+    await expect(page.locator('#photos img').last()).toHaveAttribute('src', '/downloads/impressions/fallback-1.jpg');
+    await page.locator('#photos button').last().click();
+    await expect(page.locator('#large-photo')).toHaveAttribute('src', '/downloads/impressions/fallback-2.jpg');
 });
 
 test('batch uploads reveal each finished file immediately before the next completes', async ({ page }) => {
