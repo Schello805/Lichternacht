@@ -7,8 +7,8 @@
     <meta name="description" content="Rückblicke, Geschichten, Fotos und Videos aus der Lichternacht Bechhofen.">
     <link rel="icon" href="icon.png">
     <link rel="stylesheet" href="vendor/fonts/fonts.css">
-    <link rel="stylesheet" href="css/impressions.css?v=1.4.345">
-    <script type="module" src="js/impressions.js?v=1.4.345"></script>
+    <link rel="stylesheet" href="css/impressions.css?v=1.4.346">
+    <script type="module" src="js/impressions.js?v=1.4.346"></script>
 </head>
 <body>
     <header><a href="./index.html">← Zur App</a><a href="./help.html">Informationen</a></header>
@@ -17,7 +17,7 @@
         <h1>Impressionen aus der Lichternacht</h1>
         <nav id="years" aria-label="Veranstaltungsjahr"></nav>
         <p id="status" role="status">Rückblicke werden geladen …</p>
-        <section id="album" hidden><p id="story"></p><div id="photos" class="photos"></div></section>
+        <section id="album" hidden><div id="story"></div><div id="photos" class="photos"></div></section>
         <section id="editor" hidden aria-label="Impressionen verwalten">
             <h2>Jahresrückblick bearbeiten</h2>
             <p>Nur veröffentlichte Rückblicke erscheinen in der Jahresliste. Hochgeladene Dateien sind jedoch mit ihrer URL abrufbar – auch bei Entwürfen. Lade nur Fotos und Videos hoch, deren Nutzung und Abbildung der Personen geklärt sind.</p>
@@ -25,9 +25,19 @@
                 <label>Jahr<input id="year" type="number" min="2000" max="2099" required value="2026"></label>
                 <button id="load-year" type="button">Jahr öffnen / neu anlegen</button>
                 <label>Rückblick<textarea id="text" maxlength="12000" rows="7"></textarea></label>
+                <div class="format-tools" role="group" aria-label="Text formatieren">
+                    <button type="button" data-format="bold" aria-label="Fett"><strong>Fett</strong></button>
+                    <button type="button" data-format="italic" aria-label="Kursiv"><em>Kursiv</em></button>
+                    <button type="button" data-format="strike">Durchgestrichen</button>
+                    <button type="button" data-format="heading">Überschrift</button>
+                    <button type="button" data-format="list">Liste</button>
+                </div>
+                <p>Text markieren und formatieren. Das Ergebnis siehst du in der Vorschau.</p>
+                <details open><summary>Textvorschau</summary><div id="text-preview" aria-label="Textvorschau"></div></details>
                 <label class="check"><input id="published" type="checkbox"> Öffentlich anzeigen</label>
                 <label>Fotos oder Videos hinzufügen (max. 60 Medien je Jahr)<input id="upload" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple></label>
-                <p>Fotos: höchstens 20 MB. Videos: MP4/WebM bis 50 MB, am besten bereits komprimiert. Videos werden nicht automatisch abgespielt oder im Hintergrund geladen.</p>
+                <p>Mehrere Dateien gleichzeitig auswählbar. Fotos: höchstens 20 MB. Videos: MP4/WebM bis 50 MB. Die Vorschau erscheint nach jedem fertigen Upload. Anschließend bitte speichern.</p>
+                <p id="media-count" role="status"></p>
                 <div id="edit-photos" class="photos"></div>
                 <div class="actions"><button id="save" type="submit">Speichern</button><button id="delete" type="button">Jahresrückblick löschen</button><a href="./admin/">Zur Admin-Konsole</a></div>
                 <p id="editor-status" role="status"></p>

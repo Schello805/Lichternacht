@@ -164,6 +164,11 @@ class LocalDatabase:
                     item['kind'] = 'video'
                 clean.append(item)
             data = {'text': data.get('text', ''), 'published': data['published'], 'photos': clean}
+            text_format = changes.get('textFormat', previous.get('textFormat') if operation.get('merge') else None)
+            if text_format is not None:
+                if text_format not in ('plain', 'markdown'):
+                    raise ValueError('Textformat ungültig.')
+                data['textFormat'] = text_format
         database.execute('INSERT OR REPLACE INTO documents VALUES (?, ?, ?)', (collection, identifier, json.dumps(data, ensure_ascii=False)))
 
     def records(self, collection, identifier=None):

@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseImpressionText } from '../js/impression-text.js';
+
+test('retrospective formatting supports headings, paragraphs, bold, italic and lists', () => {
+    const blocks = parseImpressionText('## Abend\n\n**Fett** und *kursiv* und ~~alt~~\nNeue Zeile\n\n- Eins\n- Zwei\n\n1. Erstens\n2. Zweitens');
+    assert.deepEqual(blocks.map(block => block.tag), ['h2', 'p', 'ul', 'ol']);
+    assert.deepEqual(blocks[1].children.filter(node => node.tag).map(node => node.tag), ['strong', 'em', 's', 'br']);
+    assert.equal(blocks[2].children.length, 2);
+    assert.equal(blocks[3].children.length, 2);
+});
+
+test('retrospective formatting never interprets HTML or links as executable markup', () => {
+    const malicious = '<img src=x onerror=alert(1)> [Link](javascript:alert(1))';
+    const blocks = parseImpressionText(malicious);
+    assert.deepEqual(blocks, [{ tag: 'p', children: [{ text: malicious }] }]);
+    assert.deepEqual(parseImpressionText('**unvollständig'), [{ tag: 'p', children: [{ text: '**unvollständig' }] }]);
+});

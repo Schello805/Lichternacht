@@ -187,5 +187,82 @@ test('core app startup requests neither gallery data nor gallery code or photos'
     await page.route('**/config.js*', route => route.fulfill({ contentType: 'text/javascript', body: `var __firebase_config = '{"apiKey":""}'; var __app_id = 'e2e-test';` }));
     await page.goto('/index.html');
     await page.waitForFunction(() => window.__appReady === true);
-    expect(requests.filter(url => /\/api\/impressions|\/downloads\/impressions|\/js\/impressions\.js|\/css\/impressions\.css/.test(url))).toEqual([]);
+    expect(requests.filter(url => /\/api\/impressions|\/downloads\/impressions|\/js\/impression(?:s|-text)\.js|\/css\/impressions\.css/.test(url))).toEqual([]);
+});
+
+test('batch uploads reveal each finished file immediately before the next completes', async ({ page }) => {
+    const albums = await setup(page, true);
+    let uploads = 0;
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await page.route('**/api/impression-image', async route => {
+        const index = ++uploads;
+        if (index === 3) await pending;
+        await route.fulfill({ json: { url: `/downloads/impressions/batch-${index}.webp` } });
+    });
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    const png = await page.evaluate(() => {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 2;
+        return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const buffer = Buffer.from(png, 'base64');
+    await expect(page.locator('#upload')).toHaveAttribute('multiple', '');
+    await page.locator('#upload').setInputFiles([{ name: 'eins.png', mimeType: 'image/png', buffer }, { name: 'zwei.png', mimeType: 'image/png', buffer }]);
+    try {
+        await expect(page.locator('#editor-status')).toContainText('Datei 2 von 2');
+        await expect(page.locator('#edit-photos figure')).toHaveCount(2);
+        await expect(page.locator('#media-count')).toContainText('2 von 60');
+        await expect(page.locator('#save')).toBeDisabled();
+    } finally { release(); }
+    await expect(page.locator('#editor-status')).toContainText('Medien vorbereitet');
+    await expect(page.locator('#edit-photos figure')).toHaveCount(3);
+    await expect(page.locator('#save')).toBeEnabled();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Entwurf gespeichert');
+    expect(albums['2026'].photos).toHaveLength(3);
+});
+
+test('formatting toolbar previews and publishes safe formatted text', async ({ page }) => {
+    const albums = await setup(page, true);
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    await page.locator('#text').fill('Unser Abend');
+    await page.locator('#text').evaluate(editor => editor.setSelectionRange(0, editor.value.length));
+    await page.getByRole('button', { name: 'Fett', exact: true }).click();
+    await expect(page.locator('#text-preview strong')).toHaveText('Unser Abend');
+    await page.locator('#text').fill('## Rückblick\n\n**Danke** und *schön*\n\n- Lichter\n- Begegnungen\n\n<img src=x onerror=alert(1)>');
+    await expect(page.locator('#text-preview h2')).toHaveText('Rückblick');
+    await expect(page.locator('#text-preview li')).toHaveCount(2);
+    await expect(page.locator('#text-preview img')).toHaveCount(0);
+    await page.locator('#published').check();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
+    expect(albums['2026'].textFormat).toBe('markdown');
+    await expect(page.locator('#story strong')).toHaveText('Danke');
+    await expect(page.locator('#story img')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('#text-preview h2')).toHaveText('Rückblick');
+});
+
+test('a later failed file does not discard previews or prevent saving successful uploads', async ({ page }) => {
+    const albums = await setup(page, true);
+    let uploads = 0;
+    await page.route('**/api/impression-image', route => ++uploads === 3
+        ? route.fulfill({ status: 503, json: { error: 'Upload unterbrochen.' } })
+        : route.fulfill({ json: { url: `/downloads/impressions/partial-${uploads}.webp` } }));
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    const png = await page.evaluate(() => {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 2;
+        return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const buffer = Buffer.from(png, 'base64');
+    await page.locator('#upload').setInputFiles([{ name: 'gut.png', mimeType: 'image/png', buffer }, { name: 'fehler.png', mimeType: 'image/png', buffer }]);
+    await expect(page.locator('#editor-status')).toContainText('Upload unterbrochen');
+    await expect(page.locator('#edit-photos figure')).toHaveCount(2);
+    await expect(page.locator('#save')).toBeEnabled();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Entwurf gespeichert');
+    expect(albums['2026'].photos).toHaveLength(2);
 });
