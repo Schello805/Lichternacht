@@ -112,6 +112,24 @@ class ImpressionsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'html'})
 
+    def test_visual_editor_nodes_are_validated_and_plain_text_is_derived(self):
+        nodes = [{'tag': 'h2', 'children': [{'text': 'Rückblick'}]}, {'tag': 'p', 'children': [{'tag': 'strong', 'children': [{'tag': 'em', 'children': [{'text': 'Danke'}]}]}, {'tag': 'br', 'children': []}, {'text': '<script>nur Text</script>'}]}]
+        self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'richtext', 'richText': nodes})
+        album = self.database.records('impressions')[0]['data']
+        self.assertEqual(album['richText'], nodes)
+        self.assertEqual(album['text'], 'Rückblick\nDanke\n<script>nur Text</script>')
+        self.database.write('set', 'impressions', '2026', {'published': True}, merge=True)
+        self.assertEqual(self.database.records('impressions')[0]['data']['richText'], nodes)
+        self.assertEqual(self.database.backup()['localDocuments']['impressions'][0]['data']['richText'], nodes)
+
+    def test_visual_editor_rejects_html_attributes_scripts_and_excessive_documents(self):
+        nested = {'text': 'Text'}
+        for _ in range(18):
+            nested = {'tag': 'strong', 'children': [nested]}
+        for nodes in [None, [{'tag': 'script', 'children': []}], [{'tag': 'p', 'children': [], 'onclick': 'alert(1)'}], [{'tag': 'img', 'children': []}], [{'text': 'x' * 12001}], [{'text': ''}] * 4001, [nested]]:
+            with self.assertRaises(ValueError):
+                self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'richtext', 'richText': nodes})
+
     def test_video_upload_checks_admin_size_type_and_container(self):
         handler = self.handler('/api/impression-video')
         handler.do_POST()

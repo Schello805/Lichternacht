@@ -32,11 +32,13 @@ keine Beispielbilder oder erfundenen Veranstaltungsberichte veröffentlicht.
 ## Text gestalten
 
 Text markieren und **Fett**, **Kursiv**, **Durchgestrichen**, **Überschrift** oder
-**Liste** wählen. Eine unmittelbare Vorschau zeigt die spätere Darstellung.
-Der Editor verwendet einfache Text-Markierungen (`**fett**`, `*kursiv*`,
-`~~durchgestrichen~~`, `## Überschrift`, `- Listenpunkt`), kein beliebiges HTML.
-HTML und Skripte werden ausschließlich als Text angezeigt. Ältere Rückblicke
-bleiben Klartext, bis bewusst eine Formatierung gewählt wird.
+**Liste** wählen. Die Formatierung erscheint direkt im einzigen Schreibfeld;
+es gibt kein separates Vorschaufenster und keine sichtbaren Text-Markierungen.
+**Normaler Text** setzt eine Überschrift zurück. Bestehende Klartext- und
+Markdown-Rückblicke werden weiter gelesen. Beim Speichern wird eine strukturierte
+Textdarstellung mit erlaubten Formatierungen gespeichert, kein beliebiges HTML.
+Beim Einfügen aus anderen Anwendungen wird nur Klartext übernommen. Der Server
+prüft erlaubte Elemente, Tiefe, Umfang und die Grenze von 12.000 Zeichen.
 
 ## Trennung von der Kern-App
 
@@ -54,8 +56,9 @@ zusätzliche wiederkehrende Hintergrundabfrage für Impressionen.
 ## Rechte, Sicherung und Dateien
 
 Nur Admins dürfen lesen/bearbeiten, was als Entwurf gespeichert wurde, und Fotos
-hochladen. Die öffentliche API liefert nur veröffentlichte Rückblicke. Texte und
-Beschriftungen sind Klartext, kein HTML; Bildpfade sind serverseitig beschränkt.
+hochladen. Die öffentliche API liefert nur veröffentlichte Rückblicke.
+Beschriftungen sind Klartext; Rückblicktexte erlauben nur die geprüfte,
+strukturierte Formatierung, kein beliebiges HTML. Bildpfade sind serverseitig beschränkt.
 Nur Fotos hochladen, deren Veröffentlichung und Personenabbildung geklärt sind.
 Dasselbe gilt für Videos und deren Tonspur.
 Hochgeladene Bilddateien sind mit ihrer URL öffentlich abrufbar, auch wenn ein

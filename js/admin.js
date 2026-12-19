@@ -1,20 +1,20 @@
 
 import { state } from './state.js';
-import { buildUsageSummary as buildAnalysis, renderUsageDashboard, usageSummaryToText } from './usage-analytics.js?v=1.4.347';
-import { getCalendarEventWindow } from './event-calendar.js?v=1.4.347';
-import { isStationCancelled, countAvailableStations } from './station-status.js?v=1.4.347';
-import { metricsChart, historySummary } from './metrics-history.js?v=1.4.347';
-import { loadStationActivityReport } from './station-activity.js?v=1.4.347';
-import { getStationNumber, compareStationNumbers, normalizeStationNumber } from './station-number.js?v=1.4.347';
-import { canUseFirestore, noteFirestoreError } from './firebase-quota.js?v=1.4.347';
-import { showToast, parseEventWindowConfig, formatEventWindowDe } from './utils.js?v=1.4.347';
-import { saveData, seedStations, seedEvents } from './data.js?v=1.4.347';
-import { parseCsv, parseLocalizedNumber, toCsv } from './csv.js?v=1.4.347';
+import { buildUsageSummary as buildAnalysis, renderUsageDashboard, usageSummaryToText } from './usage-analytics.js?v=1.4.348';
+import { getCalendarEventWindow } from './event-calendar.js?v=1.4.348';
+import { isStationCancelled, countAvailableStations } from './station-status.js?v=1.4.348';
+import { metricsChart, historySummary } from './metrics-history.js?v=1.4.348';
+import { loadStationActivityReport } from './station-activity.js?v=1.4.348';
+import { getStationNumber, compareStationNumbers, normalizeStationNumber } from './station-number.js?v=1.4.348';
+import { canUseFirestore, noteFirestoreError } from './firebase-quota.js?v=1.4.348';
+import { showToast, parseEventWindowConfig, formatEventWindowDe } from './utils.js?v=1.4.348';
+import { saveData, seedStations, seedEvents } from './data.js?v=1.4.348';
+import { parseCsv, parseLocalizedNumber, toCsv } from './csv.js?v=1.4.348';
 import { validateStations, validateEvents } from './validate.js';
-import { buildUsageSummaryEmailHtml } from './email.js?v=1.4.347';
-import { recordAuditEvent } from './audit.js?v=1.4.347';
-import { applyLikesResetToken } from './client-reset.js?v=1.4.347';
-import { beginStandaloneRestroomPlacement, beginStandaloneParkingPlacement, refreshStandaloneRestroomMarkers, refreshStandaloneParkingMarkers } from './maplibre-map.js?v=1.4.347';
+import { buildUsageSummaryEmailHtml } from './email.js?v=1.4.348';
+import { recordAuditEvent } from './audit.js?v=1.4.348';
+import { applyLikesResetToken } from './client-reset.js?v=1.4.348';
+import { beginStandaloneRestroomPlacement, beginStandaloneParkingPlacement, refreshStandaloneRestroomMarkers, refreshStandaloneParkingMarkers } from './maplibre-map.js?v=1.4.348';
 
 console.log("js/admin.js module loaded"); // DEBUG
 
@@ -23,6 +23,13 @@ const EVENT_TABLE_COLUMNS = ['id', 'time', 'title', 'description', 'link', 'imag
 const adminTableSort = { field: 'id', direction: 'asc' };
 let systemMetricsTimer = null;
 let systemMetricsLoading = false;
+let systemMetricsFailures = 0;
+let systemMetricsController = null;
+document.addEventListener('visibilitychange', () => {
+    clearTimeout(systemMetricsTimer);
+    if (document.hidden) systemMetricsController?.abort();
+    else void loadSystemMetrics();
+});
 let resourceHistory = null;
 let historyRequest = 0;
 
@@ -90,6 +97,7 @@ export function exportSystemMetricsHistory() {
 let auditLogEntries = [];
 let audienceMetricsCache = null;
 let audienceMetricsSavedAt = 0;
+let audienceMetricsRequest = null;
 
 async function getAdminToken() {
     const currentUser = state.auth?.currentUser;
@@ -223,7 +231,7 @@ function renderMetricCard({ label, value, detail = '', icon = 'ph-info', tone = 
     </div>`;
 }
 
-async function loadAudienceMetrics() {
+async function fetchAudienceMetrics() {
     if (audienceMetricsCache && Date.now() - audienceMetricsSavedAt < 60000) return audienceMetricsCache;
     if (!state.localBackend && !canUseFirestore()) return audienceMetricsCache || { activeVisitors: null, admins: null };
     if (state.useLocalStorage || !state.db) return { activeVisitors: null, admins: null };
@@ -249,25 +257,37 @@ async function loadAudienceMetrics() {
     return audienceMetricsCache;
 }
 
+function loadAudienceMetrics() {
+    if (!audienceMetricsRequest) audienceMetricsRequest = fetchAudienceMetrics().finally(() => { audienceMetricsRequest = null; });
+    return audienceMetricsRequest;
+}
+
 export async function loadSystemMetrics() {
     const container = document.getElementById('admin-system-metrics');
     const updated = document.getElementById('admin-system-updated');
-    if (!container || !state.isAdmin || systemMetricsLoading) return;
+    if (!container || !state.isAdmin || systemMetricsLoading || document.hidden || document.getElementById('admin-panel')?.classList.contains('hidden')) return;
     systemMetricsLoading = true;
+    clearTimeout(systemMetricsTimer);
+    systemMetricsController = new AbortController();
+    const timeout = setTimeout(() => systemMetricsController?.abort(), 10000);
     container.setAttribute('aria-busy', 'true');
 
     try {
         const currentUser = state.auth?.currentUser;
         if (!currentUser || typeof currentUser.getIdToken !== 'function') throw new Error('Admin-Anmeldung fehlt');
-        const [token, audience] = await Promise.all([currentUser.getIdToken(), loadAudienceMetrics()]);
+        const token = await currentUser.getIdToken();
+        void loadAudienceMetrics().catch(() => {});
+        const audience = audienceMetricsCache || { activeVisitors: null, admins: null };
         const response = await fetch('./api/system-metrics', {
             headers: {
                 'Authorization': `Bearer ${token}`
             },
-            cache: 'no-store'
+            cache: 'no-store',
+            signal: systemMetricsController.signal
         });
         const metrics = await response.json().catch(() => ({}));
         if (!response.ok || !metrics.ok) throw new Error(metrics.error || 'Server nicht erreichbar');
+        systemMetricsFailures = 0;
 
         const memoryPercent = Number(metrics.memory?.usedPercent);
         const diskPercent = Number(metrics.disk?.usedPercent);
@@ -275,7 +295,7 @@ export async function loadSystemMetrics() {
         const wcAtStations = state.stations.filter((station) => Array.isArray(station?.tags) && station.tags.some((tag) => String(tag).trim().toLowerCase() === 'wc')).length;
         const standaloneRestrooms = Array.isArray(state.config?.standaloneRestrooms) ? state.config.standaloneRestrooms.length : 0;
         const standaloneParking = Array.isArray(state.config?.standaloneParking) ? state.config.standaloneParking.length : 0;
-        const adminCountAvailable = Number.isFinite(Number(audience.admins));
+        const adminCountAvailable = audience.admins != null && Number.isFinite(Number(audience.admins));
         const releaseVersion = String(window.APP_VERSION || '–');
         const cards = [
             { label: 'Release', value: releaseVersion === '–' ? '–' : `v${releaseVersion.replace(/^v/, '')}`, detail: 'Aktuell geladene App-Version', icon: 'ph-tag', tone: 'green' },
@@ -292,18 +312,21 @@ export async function loadSystemMetrics() {
             { label: 'Server-Laufzeit', value: formatUptime(metrics.service?.uptimeSeconds), detail: `API-RAM ${formatBytes(metrics.service?.processRss)}`, icon: 'ph-clock', tone: 'green' }
         ];
         container.innerHTML = cards.map(renderMetricCard).join('');
+        container.dataset.metricsReady = 'true';
         if (updated) updated.textContent = `Zuletzt aktualisiert: ${new Date().toLocaleString('de-DE')}`;
     } catch (error) {
+        if (document.hidden || document.getElementById('admin-panel')?.classList.contains('hidden')) return;
+        systemMetricsFailures++;
         console.error('System metrics load failed', error);
-        container.innerHTML = renderMetricCard({ label: 'Systemstatus', value: 'Nicht verfügbar', detail: error.message, icon: 'ph-warning-circle', tone: 'red' });
-        if (updated) updated.textContent = 'Die App-Daten funktionieren unabhängig von diesen Serverkennzahlen.';
+        if (container.dataset.metricsReady !== 'true') container.innerHTML = renderMetricCard({ label: 'Systemstatus', value: 'Nicht verfügbar', detail: 'Verbindung zum Server prüfen. Erneuter Versuch mit Abstand.', icon: 'ph-warning-circle', tone: 'red' });
+        if (updated) updated.textContent = 'Aktualisierung fehlgeschlagen. Vorhandene Werte sind möglicherweise veraltet; die Karte bleibt unabhängig nutzbar.';
     } finally {
+        clearTimeout(timeout);
+        systemMetricsController = null;
         systemMetricsLoading = false;
         container.removeAttribute('aria-busy');
         clearTimeout(systemMetricsTimer);
-        systemMetricsTimer = setTimeout(() => {
-            if (!document.getElementById('admin-panel')?.classList.contains('hidden')) loadSystemMetrics();
-        }, 5000);
+        if (!document.hidden && !document.getElementById('admin-panel')?.classList.contains('hidden')) systemMetricsTimer = setTimeout(loadSystemMetrics, systemMetricsFailures ? Math.min(120000, 15000 * 2 ** systemMetricsFailures) : 5000);
     }
 }
 
@@ -777,6 +800,8 @@ export async function moveStandaloneParking(id, lat, lng) {
 }
 
 export function closeAdminPanel() {
+    clearTimeout(systemMetricsTimer);
+    systemMetricsController?.abort();
     document.body.classList.remove('admin-panel-open');
     const panel = document.getElementById('admin-panel');
     const main = document.getElementById('main-content');
@@ -1248,7 +1273,7 @@ function loadExcelJs() {
     if (excelJsPromise) return excelJsPromise;
     excelJsPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'vendor/exceljs/exceljs.min.js?v=1.4.347';
+        script.src = 'vendor/exceljs/exceljs.min.js?v=1.4.348';
         script.onload = () => window.ExcelJS ? resolve(window.ExcelJS) : reject(new Error('Excel-Modul konnte nicht gestartet werden.'));
         script.onerror = () => reject(new Error('Excel-Modul konnte nicht geladen werden.'));
         document.head.appendChild(script);
@@ -1848,9 +1873,9 @@ export function downloadDataJs() {
     };
     
     const content = `import { state } from './state.js';
-import { showToast } from './utils.js?v=1.4.347';
-import { refreshMapMarkers } from './maplibre-map.js?v=1.4.347';
-import { renderList, renderTimeline } from './ui.js?v=1.4.347';
+import { showToast } from './utils.js?v=1.4.348';
+import { refreshMapMarkers } from './maplibre-map.js?v=1.4.348';
+import { renderList, renderTimeline } from './ui.js?v=1.4.348';
 
 export const seedStations = ${JSON.stringify(data.stations, null, 4)};
 

@@ -33,17 +33,24 @@ export function parseImpressionText(text) {
     return blocks.filter(block => !block.separator);
 }
 
-export function renderImpressionText(container, text, format) {
-    container.classList.toggle('formatted-story', format === 'markdown');
-    if (format !== 'markdown') {
+export const impressionTags = new Set(['p', 'h2', 'h3', 'ul', 'ol', 'li', 'strong', 'em', 's', 'br']);
+
+export function impressionPlainText(nodes) {
+    return nodes.map(node => 'text' in node ? node.text : impressionPlainText(node.children) + (['p', 'h2', 'h3', 'li', 'br'].includes(node.tag) ? '\n' : '')).join('');
+}
+
+export function renderImpressionText(container, text, format, richText = []) {
+    container.classList.toggle('formatted-story', format === 'markdown' || format === 'richtext');
+    if (format !== 'markdown' && format !== 'richtext') {
         container.textContent = text;
         return;
     }
     const createNode = node => {
         if ('text' in node) return document.createTextNode(node.text);
+        if (!impressionTags.has(node.tag)) return document.createTextNode('');
         const element = document.createElement(node.tag);
-        element.append(...node.children.map(createNode));
+        element.append(...(node.children || []).map(createNode));
         return element;
     };
-    container.replaceChildren(...parseImpressionText(text).map(createNode));
+    container.replaceChildren(...(format === 'richtext' ? richText : parseImpressionText(text)).map(createNode));
 }

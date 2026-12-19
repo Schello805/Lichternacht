@@ -173,7 +173,7 @@ test('a failed save preserves edits and allows a deliberate retry', async ({ pag
     await page.getByLabel('Rückblick', { exact: true }).fill('Nicht verlieren');
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toContainText('Änderungen sind noch nicht gespeichert');
-    await expect(page.getByLabel('Rückblick', { exact: true })).toHaveValue('Nicht verlieren');
+    await expect(page.getByLabel('Rückblick', { exact: true })).toHaveText('Nicht verlieren');
     await expect(page.locator('#save')).toBeEnabled();
     fail = false;
     await page.locator('#save').click();
@@ -187,7 +187,7 @@ test('core app startup requests neither gallery data nor gallery code or photos'
     await page.route('**/config.js*', route => route.fulfill({ contentType: 'text/javascript', body: `var __firebase_config = '{"apiKey":""}'; var __app_id = 'e2e-test';` }));
     await page.goto('/index.html');
     await page.waitForFunction(() => window.__appReady === true);
-    expect(requests.filter(url => /\/api\/impressions|\/downloads\/impressions|\/js\/impression(?:s|-text|-image)\.js|\/css\/impressions\.css/.test(url))).toEqual([]);
+    expect(requests.filter(url => /\/api\/impressions|\/downloads\/impressions|\/js\/impression(?:s|-text|-image|-editor)\.js|\/css\/impressions\.css/.test(url))).toEqual([]);
 });
 
 test('photo upload works when the browser cannot encode WebP', async ({ page }) => {
@@ -258,26 +258,79 @@ test('batch uploads reveal each finished file immediately before the next comple
     expect(albums['2026'].photos).toHaveLength(3);
 });
 
-test('formatting toolbar previews and publishes safe formatted text', async ({ page }) => {
+test('one visual editor formats directly, preserves nested styles and publishes them', async ({ page }) => {
     const albums = await setup(page, true);
     await page.goto('/impressionen.html?admin=1');
     await expect(page.locator('#editor')).toBeVisible();
     await page.locator('#text').fill('Unser Abend');
-    await page.locator('#text').evaluate(editor => editor.setSelectionRange(0, editor.value.length));
+    const selectText = async () => page.locator('#text').evaluate(editor => {
+        editor.focus();
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        const selection = document.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+    });
+    await selectText();
     await page.getByRole('button', { name: 'Fett', exact: true }).click();
-    await expect(page.locator('#text-preview strong')).toHaveText('Unser Abend');
-    await page.locator('#text').fill('## Rückblick\n\n**Danke** und *schön*\n\n- Lichter\n- Begegnungen\n\n<img src=x onerror=alert(1)>');
-    await expect(page.locator('#text-preview h2')).toHaveText('Rückblick');
-    await expect(page.locator('#text-preview li')).toHaveCount(2);
-    await expect(page.locator('#text-preview img')).toHaveCount(0);
+    await expect(page.locator('#text :is(b,strong)')).toHaveText('Unser Abend');
+    await selectText();
+    await page.getByRole('button', { name: 'Kursiv', exact: true }).click();
+    await expect(page.locator('#text :is(b,strong) :is(i,em), #text :is(i,em) :is(b,strong)')).toHaveText('Unser Abend');
+    await selectText();
+    await page.getByRole('button', { name: 'Überschrift', exact: true }).click();
+    await expect(page.locator('#text h2')).toHaveText('Unser Abend');
+    await expect(page.locator('#text-preview')).toHaveCount(0);
     await page.locator('#published').check();
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
-    expect(albums['2026'].textFormat).toBe('markdown');
-    await expect(page.locator('#story strong')).toHaveText('Danke');
+    expect(albums['2026'].textFormat).toBe('richtext');
+    await expect(page.locator('#story h2 strong em, #story h2 em strong')).toHaveText('Unser Abend');
     await expect(page.locator('#story img')).toHaveCount(0);
     await page.reload();
-    await expect(page.locator('#text-preview h2')).toHaveText('Rückblick');
+    await expect(page.locator('#text h2')).toHaveText('Unser Abend');
+});
+
+test('visual editor opens existing Markdown and pastes external HTML only as text', async ({ page }) => {
+    const albums = await setup(page, true);
+    albums['2026'].text = '## Rückblick\n\n**Danke**\n\n- Musik\n- Lichter';
+    albums['2026'].textFormat = 'markdown';
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#text h2')).toHaveText('Rückblick');
+    await expect(page.locator('#text strong')).toHaveText('Danke');
+    await expect(page.locator('#text li')).toHaveText(['Musik', 'Lichter']);
+    await page.locator('#text').evaluate(editor => {
+        editor.focus();
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        range.collapse(false);
+        const selection = document.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const clipboardData = new DataTransfer();
+        clipboardData.setData('text/plain', '<img src=x onerror=alert(1)>');
+        clipboardData.setData('text/html', '<img src=x onerror=alert(1)>');
+        editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await expect(page.locator('#text img')).toHaveCount(0);
+    await expect(page.locator('#text')).toContainText('<img src=x onerror=alert(1)>');
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Entwurf gespeichert');
+    expect(albums['2026'].textFormat).toBe('richtext');
+});
+
+test('plain text line breaks remain visible when saved through the visual editor', async ({ page }) => {
+    const albums = await setup(page, true);
+    albums['2026'].text = 'Erste Zeile\nZweite Zeile';
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    await page.locator('#published').check();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
+    expect(await page.locator('#story').innerText()).toBe('Erste Zeile\nZweite Zeile');
+    await page.reload();
+    await expect(page.locator('#text br')).toHaveCount(1);
+    expect(await page.locator('#text').innerText()).toBe('Erste Zeile\nZweite Zeile');
 });
 
 test('a later failed file does not discard previews or prevent saving successful uploads', async ({ page }) => {
