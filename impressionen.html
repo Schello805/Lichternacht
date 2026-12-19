@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Impressionen – Lichternacht Bechhofen</title>
+    <meta name="description" content="Rückblicke, Geschichten und Fotos aus der Lichternacht Bechhofen.">
+    <link rel="icon" href="icon.png">
+    <link rel="stylesheet" href="vendor/fonts/fonts.css">
+    <link rel="stylesheet" href="css/impressions.css?v=1.4.344">
+    <script type="module" src="js/impressions.js?v=1.4.344"></script>
+</head>
+<body>
+    <header><a href="./index.html">← Zur App</a><a href="./help.html">Informationen</a></header>
+    <main>
+        <p class="eyebrow">Lichternacht Bechhofen · Erinnerungen</p>
+        <h1>Impressionen aus der Lichternacht</h1>
+        <nav id="years" aria-label="Veranstaltungsjahr"></nav>
+        <p id="status" role="status">Rückblicke werden geladen …</p>
+        <section id="album" hidden><p id="story"></p><div id="photos" class="photos"></div></section>
+        <section id="editor" hidden aria-label="Impressionen verwalten">
+            <h2>Jahresrückblick bearbeiten</h2>
+            <p>Nur veröffentlichte Rückblicke erscheinen in der Jahresliste. Hochgeladene Bilddateien sind jedoch mit ihrer URL abrufbar – Entwürfe sind keine vertrauliche Fotoablage. Lade nur Fotos hoch, deren Nutzung und Abbildung der Personen geklärt sind.</p>
+            <form id="album-form">
+                <label>Jahr<input id="year" type="number" min="2000" max="2099" required value="2026"></label>
+                <button id="load-year" type="button">Jahr öffnen / neu anlegen</button>
+                <label>Rückblick<textarea id="text" maxlength="12000" rows="7"></textarea></label>
+                <label class="check"><input id="published" type="checkbox"> Öffentlich anzeigen</label>
+                <label>Fotos hinzufügen (max. 60 je Jahr)<input id="upload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+                <div id="edit-photos" class="photos"></div>
+                <div class="actions"><button id="save" type="submit">Speichern</button><button id="delete" type="button">Jahresrückblick löschen</button><a href="./admin/">Zur Admin-Konsole</a></div>
+                <p id="editor-status" role="status"></p>
+            </form>
+        </section>
+    </main>
+    <dialog id="lightbox"><button id="close-photo" type="button" aria-label="Foto schließen">✕ Schließen</button><img id="large-photo" alt=""><p id="large-caption"></p></dialog>
+    <footer><a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></footer>
+</body>
+</html>

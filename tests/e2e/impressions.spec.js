@@ -1,0 +1,132 @@
+import { expect, test } from '@playwright/test';
+
+const photo = { src: '/downloads/impressions/full.webp', thumb: '/downloads/impressions/thumb.webp', caption: 'Lichter und Begegnungen' };
+
+async function setup(page, admin = false) {
+    const preview = await page.evaluate(() => {
+        const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480;
+        const context = canvas.getContext('2d');
+        const gradient = context.createLinearGradient(0, 0, 640, 480);
+        gradient.addColorStop(0, '#192337'); gradient.addColorStop(1, '#c58a27');
+        context.fillStyle = gradient; context.fillRect(0, 0, 640, 480);
+        return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const albums = { '2026': { text: 'Ein Abend voller Lichter. <script>kein HTML</script>', published: false, photos: [photo] } };
+    let uploads = 0;
+    await page.route('**/api/local-admin', route => route.fulfill({ json: { isAdmin: admin } }));
+    await page.route('**/api/impressions*', route => {
+        const year = new URL(route.request().url()).searchParams.get('year');
+        return route.fulfill({ json: { years: Object.keys(albums).filter(key => albums[key].published).sort().reverse(), album: albums[year]?.published ? albums[year] : null } });
+    });
+    await page.route('**/api/local-data*', route => {
+        if (route.request().method() === 'POST') {
+            if (!admin) return route.fulfill({ status: 403, json: { error: 'Nicht angemeldet' } });
+            const data = route.request().postDataJSON();
+            if (data.action === 'delete') delete albums[data.id];
+            else albums[data.id] = data.data;
+            return route.fulfill({ json: { ok: true } });
+        }
+        const year = new URL(route.request().url()).searchParams.get('id');
+        return route.fulfill({ json: { records: albums[year] ? [{ id: year, data: albums[year] }] : [] } });
+    });
+    await page.route('**/api/impression-image', route => {
+        expect(route.request().headers()['content-type']).toBe('image/webp');
+        return route.fulfill({ json: { url: `/downloads/impressions/upload-${++uploads}.webp` } });
+    });
+    await page.route('**/downloads/impressions/*', route => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(preview, 'base64') }));
+    return albums;
+}
+
+test('public gallery isolates years, escapes text and loads large photos only on demand', async ({ page }) => {
+    const albums = await setup(page);
+    albums['2026'].published = true;
+    albums['2025'] = { text: 'Vorjahr', published: true, photos: [] };
+    albums['2024'] = { text: 'Geheimer Entwurf', published: false, photos: [] };
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    await page.goto('/impressionen.html?year=2026');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Impressionen aus der Lichternacht 2026');
+    await expect(page.locator('#story')).toContainText('<script>kein HTML</script>');
+    await expect(page.locator('#story script')).toHaveCount(0);
+    await expect(page.locator('#years a')).toHaveText(['2026', '2025']);
+    await expect(page.locator('#photos img')).toHaveAttribute('loading', 'lazy');
+    expect(requests.some(url => url.includes('/full.webp'))).toBe(false);
+    expect(requests.some(url => /maplibre|main\.js|firebase/.test(url))).toBe(false);
+    await page.getByRole('button', { name: 'Foto öffnen: Lichter und Begegnungen' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.locator('#large-photo')).toHaveAttribute('src', photo.src);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await page.screenshot({ path: `/tmp/impressions-${width}.png`, fullPage: true });
+    }
+    await page.getByRole('link', { name: '2025', exact: true }).click();
+    await expect(page.locator('#story')).toHaveText('Vorjahr');
+});
+
+test('admin can publish drafts upload compressed photos caption reorder remove and delete an album', async ({ page }) => {
+    await setup(page, true);
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    await page.getByLabel('Rückblick', { exact: true }).fill('Unser Rückblick');
+    await page.getByLabel('Öffentlich anzeigen', { exact: true }).check();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toHaveText('Gespeichert und veröffentlicht.');
+    await expect(page.locator('#story')).toHaveText('Unser Rückblick');
+    const png = await page.evaluate(async () => {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 2;
+        return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await page.locator('#upload').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await expect(page.locator('#editor-status')).toContainText('Fotos vorbereitet');
+    await page.getByLabel('Bildbeschreibung 2', { exact: true }).fill('Neues Bild');
+    await page.getByRole('button', { name: 'Nach vorne: Foto 2', exact: true }).click();
+    await expect(page.getByLabel('Bildbeschreibung 1', { exact: true })).toHaveValue('Neues Bild');
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toHaveText('Gespeichert und veröffentlicht.');
+    await page.getByRole('button', { name: 'Entfernen: Foto 1', exact: true }).click();
+    await page.locator('#save').click();
+    await expect(page.locator('#photos figure')).toHaveCount(1);
+    page.on('dialog', dialog => dialog.accept());
+    await page.locator('#delete').click();
+    await expect(page.locator('#editor-status')).toHaveText('Jahresrückblick gelöscht.');
+    await expect(page.locator('#album')).toBeHidden();
+});
+
+test('non-admin gets no editor and no draft', async ({ page }) => {
+    await setup(page);
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#status')).toContainText('Bitte zuerst');
+    await expect(page.locator('#editor')).toBeHidden();
+    await expect(page.locator('#album')).toBeHidden();
+});
+
+test('a failed save preserves edits and allows a deliberate retry', async ({ page }) => {
+    await setup(page, true);
+    let fail = true;
+    await page.route('**/api/local-data', route => fail
+        ? route.fulfill({ status: 503, json: { error: 'Speicherung fehlgeschlagen.' } })
+        : route.fallback());
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    await page.getByLabel('Rückblick', { exact: true }).fill('Nicht verlieren');
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Änderungen sind noch nicht gespeichert');
+    await expect(page.getByLabel('Rückblick', { exact: true })).toHaveValue('Nicht verlieren');
+    await expect(page.locator('#save')).toBeEnabled();
+    fail = false;
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toHaveText('Entwurf gespeichert. Öffentlich nicht sichtbar.');
+    await expect(page.locator('#album')).toBeHidden();
+});
+
+test('core app startup requests neither gallery data nor gallery code or photos', async ({ page }) => {
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    await page.route('**/config.js*', route => route.fulfill({ contentType: 'text/javascript', body: `var __firebase_config = '{"apiKey":""}'; var __app_id = 'e2e-test';` }));
+    await page.goto('/index.html');
+    await page.waitForFunction(() => window.__appReady === true);
+    expect(requests.filter(url => /\/api\/impressions|\/downloads\/impressions|\/js\/impressions\.js|\/css\/impressions\.css/.test(url))).toEqual([]);
+});

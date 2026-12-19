@@ -131,7 +131,7 @@ class LocalDatabase:
     def apply_document(database, operation):
         collection = operation.get('collection')
         identifier = str(operation.get('id', ''))
-        if collection not in ('checkins', 'auditLogs', 'presence', 'users', 'globalAdmins', 'reports', 'broadcast', 'globalConfig', 'stats'):
+        if collection not in ('impressions', 'checkins', 'auditLogs', 'presence', 'users', 'globalAdmins', 'reports', 'broadcast', 'globalConfig', 'stats'):
             raise ValueError('Unbekannte Datensammlung.')
         if not identifier or len(identifier) > 200 or '/' in identifier:
             raise ValueError('Ungültige Datensatz-ID.')
@@ -145,6 +145,18 @@ class LocalDatabase:
         changes = operation['data']
         changes = LocalDatabase.resolve_operations(changes, previous)
         data = LocalDatabase.merge(previous, changes) if operation.get('merge') else changes
+        if collection == 'impressions':
+            if not re.fullmatch(r'20[0-9]{2}', identifier) or not isinstance(data.get('text', ''), str) or len(data.get('text', '')) > 12000 or type(data.get('published')) is not bool:
+                raise ValueError('Jahr, Text oder Veröffentlichungsstatus ungültig.')
+            photos = data.get('photos', [])
+            if not isinstance(photos, list) or len(photos) > 60:
+                raise ValueError('Höchstens 60 Fotos je Jahr.')
+            clean = []
+            for photo in photos:
+                if not isinstance(photo, dict) or any(not isinstance(photo.get(field), str) or not re.fullmatch(r'/downloads/impressions/[a-zA-Z0-9_-]+\.webp', photo[field]) for field in ('src', 'thumb')) or not isinstance(photo.get('caption', ''), str) or len(photo.get('caption', '')) > 300:
+                    raise ValueError('Foto oder Bildbeschreibung ungültig.')
+                clean.append({field: photo.get(field, '') for field in ('src', 'thumb', 'caption')})
+            data = {'text': data.get('text', ''), 'published': data['published'], 'photos': clean}
         database.execute('INSERT OR REPLACE INTO documents VALUES (?, ?, ?)', (collection, identifier, json.dumps(data, ensure_ascii=False)))
 
     def records(self, collection, identifier=None):
