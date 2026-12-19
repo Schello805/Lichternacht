@@ -8,6 +8,13 @@ Historische Werte vor dieser Aktivierung lassen sich nicht nachträglich erzeuge
 
 ## Messung und Speicherung
 
+Die Live-Anzeige wird nur im sichtbaren Adminbereich aktualisiert. Hängende
+Statusanfragen werden nach zehn Sekunden abgebrochen; nach Fehlern steigt der
+Abstand auf 30–120 Sekunden. Letzte gültige Werte bleiben als möglicherweise
+veraltet gekennzeichnet sichtbar. Besucherzahlen werden unabhängig geladen und
+blockieren die CPU-/RAM-Anzeige nicht. Diese Maßnahmen reparieren keine Störung
+eines vorgeschalteten Proxys oder der Serververbindung.
+
 - Alle 30 Sekunden, dauerhaft laufend. Aufbewahrung 30 Tage, automatische Bereinigung.
 - Separate SQLite unter `.private/system-metrics.sqlite3`, Dateirechte 0600,
   nicht im Git-Repository. Über `METRICS_HISTORY_PATH` kann ein anderer geschützter

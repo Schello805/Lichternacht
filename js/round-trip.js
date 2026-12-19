@@ -1,4 +1,4 @@
-import { isStationCancelled } from './station-status.js?v=1.4.347';
+import { isStationCancelled } from './station-status.js?v=1.4.348';
 
 export const STATION_ARRIVAL_RADIUS_METERS = 20;
 

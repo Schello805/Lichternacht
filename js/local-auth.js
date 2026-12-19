@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { initializeLocalBackend } from './local-backend.js?v=1.4.347';
+import { initializeLocalBackend } from './local-backend.js?v=1.4.348';
 
 async function request(action, data = {}) {
     const response = await fetch(`./api/local-auth/${action}`, {

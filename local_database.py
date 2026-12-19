@@ -8,6 +8,45 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
+def clean_impression_rich_text(nodes):
+    count = 0
+    characters = 0
+    tags = {'p', 'h2', 'h3', 'ul', 'ol', 'li', 'strong', 'em', 's', 'br'}
+
+    def clean(items, depth=0):
+        nonlocal count, characters
+        if not isinstance(items, list) or depth > 16:
+            raise ValueError('Ungültiger formatierter Rückblick.')
+        output = []
+        for node in items:
+            count += 1
+            if count > 4000 or not isinstance(node, dict):
+                raise ValueError('Formatierter Rückblick ist zu umfangreich.')
+            if set(node) == {'text'} and isinstance(node['text'], str):
+                characters += len(node['text'])
+                if characters > 12000:
+                    raise ValueError('Rückblick darf höchstens 12.000 Zeichen enthalten.')
+                output.append({'text': node['text']})
+            elif set(node) == {'tag', 'children'} and isinstance(node['tag'], str) and node['tag'] in tags:
+                children = clean(node['children'], depth + 1)
+                if node['tag'] == 'br' and children:
+                    raise ValueError('Ungültiger Zeilenumbruch.')
+                output.append({'tag': node['tag'], 'children': children})
+            else:
+                raise ValueError('Unzulässige Textformatierung.')
+        return output
+
+    result = clean(nodes)
+
+    def plain(items):
+        return ''.join(node['text'] if 'text' in node else plain(node['children']) + ('\n' if node['tag'] in ('p', 'h2', 'h3', 'li', 'br') else '') for node in items)
+
+    text = plain(result).rstrip()
+    if len(text) > 12000:
+        raise ValueError('Rückblick darf höchstens 12.000 Zeichen enthalten.')
+    return result, text
+
+
 class LocalDatabase:
     def __init__(self, path):
         self.path = Path(path).resolve()
@@ -166,9 +205,12 @@ class LocalDatabase:
             data = {'text': data.get('text', ''), 'published': data['published'], 'photos': clean}
             text_format = changes.get('textFormat', previous.get('textFormat') if operation.get('merge') else None)
             if text_format is not None:
-                if text_format not in ('plain', 'markdown'):
+                if text_format not in ('plain', 'markdown', 'richtext'):
                     raise ValueError('Textformat ungültig.')
                 data['textFormat'] = text_format
+                if text_format == 'richtext':
+                    nodes = changes.get('richText', previous.get('richText') if operation.get('merge') else None)
+                    data['richText'], data['text'] = clean_impression_rich_text(nodes)
         database.execute('INSERT OR REPLACE INTO documents VALUES (?, ?, ?)', (collection, identifier, json.dumps(data, ensure_ascii=False)))
 
     def records(self, collection, identifier=None):

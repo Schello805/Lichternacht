@@ -7,8 +7,8 @@
     <meta name="description" content="Rückblicke, Geschichten, Fotos und Videos aus der Lichternacht Bechhofen.">
     <link rel="icon" href="icon.png">
     <link rel="stylesheet" href="vendor/fonts/fonts.css">
-    <link rel="stylesheet" href="css/impressions.css?v=1.4.347">
-    <script type="module" src="js/impressions.js?v=1.4.347"></script>
+    <link rel="stylesheet" href="css/impressions.css?v=1.4.348">
+    <script type="module" src="js/impressions.js?v=1.4.348"></script>
 </head>
 <body>
     <header><a href="./index.html">← Zur App</a><a href="./help.html">Informationen</a></header>
@@ -24,16 +24,17 @@
             <form id="album-form">
                 <label>Jahr<input id="year" type="number" min="2000" max="2099" required value="2026"></label>
                 <button id="load-year" type="button">Jahr öffnen / neu anlegen</button>
-                <label>Rückblick<textarea id="text" maxlength="12000" rows="7"></textarea></label>
-                <div class="format-tools" role="group" aria-label="Text formatieren">
+                <p id="text-label">Rückblick</p>
+                <div id="format-tools" class="format-tools" role="group" aria-label="Text formatieren">
                     <button type="button" data-format="bold" aria-label="Fett"><strong>Fett</strong></button>
                     <button type="button" data-format="italic" aria-label="Kursiv"><em>Kursiv</em></button>
                     <button type="button" data-format="strike">Durchgestrichen</button>
                     <button type="button" data-format="heading">Überschrift</button>
+                    <button type="button" data-format="paragraph">Normaler Text</button>
                     <button type="button" data-format="list">Liste</button>
                 </div>
-                <p>Text markieren und formatieren. Das Ergebnis siehst du in der Vorschau.</p>
-                <details open><summary>Textvorschau</summary><div id="text-preview" aria-label="Textvorschau"></div></details>
+                <div id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="text-label" aria-describedby="text-hint"></div>
+                <p id="text-hint">Text markieren und direkt formatieren · maximal 12.000 Zeichen.</p>
                 <label class="check"><input id="published" type="checkbox"> Öffentlich anzeigen</label>
                 <label>Fotos oder Videos hinzufügen (max. 60 Medien je Jahr)<input id="upload" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple></label>
                 <p>Mehrere Dateien gleichzeitig auswählbar. Fotos: höchstens 20 MB. Videos: MP4/WebM bis 50 MB. Die Vorschau erscheint nach jedem fertigen Upload. Anschließend bitte speichern.</p>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseImpressionText } from '../js/impression-text.js';
+import { parseImpressionText, impressionPlainText } from '../js/impression-text.js';
 
 test('retrospective formatting supports headings, paragraphs, bold, italic and lists', () => {
     const blocks = parseImpressionText('## Abend\n\n**Fett** und *kursiv* und ~~alt~~\nNeue Zeile\n\n- Eins\n- Zwei\n\n1. Erstens\n2. Zweitens');
@@ -15,4 +15,8 @@ test('retrospective formatting never interprets HTML or links as executable mark
     const blocks = parseImpressionText(malicious);
     assert.deepEqual(blocks, [{ tag: 'p', children: [{ text: malicious }] }]);
     assert.deepEqual(parseImpressionText('**unvollständig'), [{ tag: 'p', children: [{ text: '**unvollständig' }] }]);
+});
+
+test('visual text retains paragraph boundaries, line breaks and nested formatting in plain text', () => {
+    assert.equal(impressionPlainText([{ tag: 'p', children: [{ tag: 'strong', children: [{ tag: 'em', children: [{ text: 'Danke' }] }] }, { tag: 'br', children: [] }, { text: 'Bechhofen' }] }]), 'Danke\nBechhofen\n');
 });

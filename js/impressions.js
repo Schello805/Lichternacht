@@ -1,11 +1,13 @@
-import { renderImpressionText } from './impression-text.js?v=1.4.347';
-import { compressImpressionCanvas } from './impression-image.js?v=1.4.347';
+import { renderImpressionText } from './impression-text.js?v=1.4.348';
+import { compressImpressionCanvas } from './impression-image.js?v=1.4.348';
+import { createImpressionEditor } from './impression-editor.js?v=1.4.348';
 
 const byId = id => document.getElementById(id);
 let draft = { text: '', textFormat: 'markdown', published: false, photos: [] };
 let loadedYear = null;
 let dirty = false;
 let busy = false;
+let textEditor;
 try {
     const preference = localStorage.getItem('themePreference');
     const legacy = localStorage.getItem('darkMode');
@@ -85,14 +87,13 @@ async function showPublic() {
     const canonical = document.querySelector('link[rel="canonical"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
     canonical.href = `https://lichternacht-bechhofen.de/impressionen.html?year=${encodeURIComponent(year)}`;
     document.querySelector('meta[name="description"]').content = album.text.trim().slice(0, 155) || `Fotos und Videos aus der Lichternacht ${year} in Bechhofen.`;
-    renderImpressionText(byId('story'), album.text, album.textFormat);
+    renderImpressionText(byId('story'), album.text, album.textFormat, album.richText);
     byId('photos').replaceChildren(...album.photos.map(photoFigure));
 }
 
 function renderEditor() {
-    byId('text').value = draft.text;
+    textEditor?.set(draft);
     byId('published').checked = draft.published;
-    renderImpressionText(byId('text-preview'), draft.text, draft.textFormat);
     byId('media-count').textContent = `${draft.photos.length} von 60 Medien${dirty ? ' · Änderungen noch nicht gespeichert' : ''}`;
     byId('edit-photos').replaceChildren();
     draft.photos.forEach((photo, index) => {
@@ -113,7 +114,6 @@ function renderEditor() {
             button.setAttribute('aria-label', `${title}: ${photo.kind === 'video' ? 'Video' : 'Foto'} ${index + 1}`);
             button.disabled = delta !== 0 && (index + delta < 0 || index + delta >= draft.photos.length);
             button.onclick = () => {
-                draft.text = byId('text').value;
                 draft.published = byId('published').checked;
                 if (delta) [draft.photos[index], draft.photos[index + delta]] = [draft.photos[index + delta], draft.photos[index]];
                 else draft.photos.splice(index, 1);
@@ -133,10 +133,11 @@ async function withBusy(callback) {
     const controls = [...byId('album-form').elements];
     const disabled = controls.map(control => control.disabled);
     controls.forEach(control => { control.disabled = true; });
+    textEditor.setDisabled(true);
     byId('editor-status').textContent = 'Wird verarbeitet …';
     try { await callback(); }
     catch (error) { byId('editor-status').textContent = `${error.message} Änderungen sind noch nicht gespeichert.`; }
-    finally { controls.forEach((control, index) => { control.disabled = disabled[index]; }); busy = false; renderEditor(); }
+    finally { controls.forEach((control, index) => { control.disabled = disabled[index]; }); busy = false; textEditor.setDisabled(false); renderEditor(); }
 }
 
 async function loadDraft() {
@@ -218,42 +219,23 @@ async function start() {
     if (new URLSearchParams(location.search).get('admin') !== '1') return;
     try {
         if (!(await request('./api/local-admin')).isAdmin) throw new Error('Bitte zuerst über die Admin-Konsole anmelden und „Impressionen verwalten“ erneut öffnen.');
+        textEditor = createImpressionEditor(byId('text'), byId('format-tools'), data => {
+            Object.assign(draft, data);
+            dirty = true;
+        });
         await loadDraft();
         byId('editor').hidden = false;
     } catch (error) { byId('status').textContent = error.message; return; }
     byId('load-year').onclick = () => {
         if (!dirty || confirm('Ungespeicherte Änderungen verwerfen?')) void withBusy(loadDraft);
     };
-    byId('text').oninput = () => {
-        draft.text = byId('text').value;
-        dirty = true;
-        renderImpressionText(byId('text-preview'), draft.text, draft.textFormat);
-    };
     byId('published').onchange = () => { draft.published = byId('published').checked; dirty = true; };
-    for (const button of document.querySelectorAll('[data-format]')) button.onclick = () => {
-        const editor = byId('text');
-        const start = editor.selectionStart;
-        const end = editor.selectionEnd;
-        const selected = editor.value.slice(start, end) || 'Text';
-        const format = button.dataset.format;
-        if (format === 'heading' || format === 'list') {
-            const lineStart = editor.value.lastIndexOf('\n', start - 1) + 1;
-            const selection = editor.value.slice(lineStart, end) || 'Text';
-            const prefix = format === 'heading' ? '## ' : '- ';
-            editor.setRangeText(selection.split('\n').map(line => prefix + line).join('\n'), lineStart, end, 'select');
-        } else {
-            const marker = format === 'bold' ? '**' : format === 'italic' ? '*' : '~~';
-            editor.setRangeText(marker + selected + marker, start, end, 'select');
-        }
-        draft.textFormat = 'markdown';
-        editor.dispatchEvent(new Event('input'));
-        editor.focus();
-    };
     byId('album-form').onsubmit = event => {
         event.preventDefault();
         void withBusy(async () => {
             if (loadedYear !== byId('year').value) throw new Error('Bitte das gewählte Jahr zuerst öffnen.');
-            draft.text = byId('text').value;
+            Object.assign(draft, textEditor.read());
+            if (draft.text.length > 12000) throw new Error('Der Rückblick darf höchstens 12.000 Zeichen enthalten. Bitte etwas kürzen.');
             draft.published = byId('published').checked;
             await request('./api/local-data', { action: 'set', collection: 'impressions', id: loadedYear, data: draft });
             dirty = false;
@@ -277,7 +259,7 @@ async function start() {
         void withBusy(async () => {
             if (loadedYear !== byId('year').value) throw new Error('Bitte das gewählte Jahr zuerst öffnen.');
             if (draft.photos.length + files.length > 60) throw new Error('Höchstens 60 Fotos oder Videos je Jahr.');
-            draft.text = byId('text').value;
+            Object.assign(draft, textEditor.read());
             draft.published = byId('published').checked;
             try {
                 for (const [index, file] of files.entries()) {
