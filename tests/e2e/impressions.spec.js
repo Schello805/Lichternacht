@@ -2,6 +2,12 @@ import { expect, test } from '@playwright/test';
 
 const photo = { src: '/downloads/impressions/full.webp', thumb: '/downloads/impressions/thumb.webp', caption: 'Lichter und Begegnungen' };
 
+async function openSavedPublicView(page) {
+    await expect(page.locator('#public-view-row')).toBeVisible();
+    const href = await page.locator('#public-view').getAttribute('href');
+    await page.goto(new URL(href, page.url()).href);
+}
+
 async function createVideo(page, width = 32, height = 32) {
     return page.evaluate(async ({ width, height }) => {
         const canvas = document.createElement('canvas');
@@ -103,7 +109,8 @@ test('admin can publish drafts upload compressed photos caption reorder remove a
     await page.getByLabel('Öffentlich anzeigen', { exact: true }).check();
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toHaveText('Gespeichert und veröffentlicht.');
-    await expect(page.locator('#story')).toHaveText('Unser Rückblick');
+    await expect(page.locator('#text')).toHaveText('Unser Rückblick');
+    await expect(page.locator('#album')).toBeHidden();
     const png = await page.evaluate(async () => {
         const canvas = document.createElement('canvas'); canvas.width = canvas.height = 2;
         return canvas.toDataURL('image/png').split(',')[1];
@@ -117,7 +124,7 @@ test('admin can publish drafts upload compressed photos caption reorder remove a
     await expect(page.locator('#editor-status')).toHaveText('Gespeichert und veröffentlicht.');
     await page.getByRole('button', { name: 'Entfernen: Foto 1', exact: true }).click();
     await page.locator('#save').click();
-    await expect(page.locator('#photos figure')).toHaveCount(1);
+    await expect(page.locator('#edit-photos figure')).toHaveCount(1);
     page.on('dialog', dialog => dialog.accept());
     await page.locator('#delete').click();
     await expect(page.locator('#editor-status')).toHaveText('Jahresrückblick gelöscht.');
@@ -271,6 +278,7 @@ test('photo upload works when the browser cannot encode WebP', async ({ page }) 
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
     expect(albums['2026'].photos[1]).toMatchObject({ src: '/downloads/impressions/fallback-2.jpg', thumb: '/downloads/impressions/fallback-1.jpg' });
+    await openSavedPublicView(page);
     await expect(page.locator('#photos img').last()).toHaveAttribute('src', '/downloads/impressions/fallback-1.jpg');
     await page.locator('#photos button').last().click();
     await expect(page.locator('#large-photo')).toHaveAttribute('src', '/downloads/impressions/fallback-2.jpg');
@@ -336,9 +344,10 @@ test('one visual editor formats directly, preserves nested styles and publishes 
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
     expect(albums['2026'].textFormat).toBe('richtext');
+    await openSavedPublicView(page);
     await expect(page.locator('#story h2 strong em, #story h2 em strong')).toHaveText('Unser Abend');
     await expect(page.locator('#story img')).toHaveCount(0);
-    await page.reload();
+    await page.goto('/impressionen.html?admin=1&year=2026');
     await expect(page.locator('#text h2')).toHaveText('Unser Abend');
 });
 
@@ -378,8 +387,9 @@ test('plain text line breaks remain visible when saved through the visual editor
     await page.locator('#published').check();
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
+    await openSavedPublicView(page);
     expect(await page.locator('#story').innerText()).toBe('Erste Zeile\nZweite Zeile');
-    await page.reload();
+    await page.goto('/impressionen.html?admin=1&year=2026');
     await expect(page.locator('#text br')).toHaveCount(1);
     expect(await page.locator('#text').innerText()).toBe('Erste Zeile\nZweite Zeile');
 });
@@ -404,11 +414,12 @@ test('admin can link formatted text, edit the address and remove links without l
     await page.locator('#published').check();
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
+    await openSavedPublicView(page);
     await expect(page.locator('#story a')).toHaveAttribute('href', 'https://example.com/lichternacht?year=2026');
     await expect(page.locator('#story a')).toHaveAttribute('target', '_blank');
     await expect(page.locator('#story a')).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(page.locator('#story :is(strong a,a strong)')).toHaveText('Unsere Homepage');
-    await page.reload();
+    await page.goto('/impressionen.html?admin=1&year=2026');
     await expect(page.locator('#text a')).toHaveText('Unsere Homepage');
     const previousUrl = page.url();
     await page.locator('#text a').click();
@@ -424,6 +435,7 @@ test('admin can link formatted text, edit the address and remove links without l
     await expect(page.locator('#text')).toHaveText('Unsere Homepage');
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
+    await openSavedPublicView(page);
     await expect(page.locator('#story a')).toHaveCount(0);
     await expect(page.locator('#story strong')).toHaveText('Unsere Homepage');
 });
@@ -485,6 +497,56 @@ test('public rich text never renders executable links and never shows the editor
     await expect(page.locator('#status')).toContainText('Bitte zuerst');
     await expect(page.locator('#editor')).toBeHidden();
     expect(requests.some(url => url.includes('/js/impression-editor.js'))).toBe(false);
+});
+
+test('admin view shows one editable article and retains the loaded year without requesting a public copy', async ({ page }) => {
+    const albums = await setup(page, true);
+    albums['2026'].published = true;
+    albums['2025'] = { text: 'Rückblick aus dem Vorjahr', published: true, photos: [] };
+    const publicRequests = [];
+    page.on('request', request => { if (new URL(request.url()).pathname === '/api/impressions') publicRequests.push(request.url()); });
+    await page.goto('/impressionen.html?admin=1&year=2026');
+    await expect(page.locator('#editor')).toBeVisible();
+    await expect(page.locator('#album')).toBeHidden();
+    await expect(page.locator('#story')).toBeEmpty();
+    await expect(page.locator('#photos figure')).toHaveCount(0);
+    await expect(page.locator('#edit-photos figure')).toHaveCount(1);
+    await expect(page.locator('#years')).toBeHidden();
+    await expect(page.locator('#status')).toBeEmpty();
+    await expect(page.locator('h1')).toHaveText('Jahresrückblick 2026 bearbeiten');
+    await expect(page.locator('#public-view')).toHaveAttribute('href', './impressionen.html?year=2026');
+    await expect(page.locator('#public-view')).toHaveAttribute('target', '_blank');
+    await expect(page.locator('#public-view')).toHaveAttribute('rel', 'noopener noreferrer');
+    await page.locator('#published').uncheck();
+    await expect(page.locator('#public-view-row')).toBeVisible();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Entwurf gespeichert');
+    await expect(page.locator('#public-view-row')).toBeHidden();
+    await page.locator('#year').fill('2025');
+    await page.locator('#load-year').click();
+    await expect(page.locator('#text')).toHaveText('Rückblick aus dem Vorjahr');
+    await expect(page.locator('h1')).toHaveText('Jahresrückblick 2025 bearbeiten');
+    await expect(page.locator('#public-view')).toHaveAttribute('href', './impressionen.html?year=2025');
+    await page.reload();
+    await expect(page.locator('#year')).toHaveValue('2025');
+    await expect(page.locator('#text')).toHaveText('Rückblick aus dem Vorjahr');
+    await expect(page.locator('#album')).toBeHidden();
+    expect(publicRequests).toEqual([]);
+});
+
+test('a public API outage cannot turn a successful admin save into a reported failure', async ({ page }) => {
+    const albums = await setup(page, true);
+    await page.route('**/api/impressions*', route => route.fulfill({ status: 503, json: { error: 'Public API unavailable' } }));
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    await page.locator('#text').fill('Nur einmal im Editor');
+    await page.locator('#published').check();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toHaveText('Gespeichert und veröffentlicht.');
+    expect(albums['2026'].text).toBe('Nur einmal im Editor');
+    await expect(page.locator('#public-view-row')).toBeVisible();
+    await expect(page.locator('#album')).toBeHidden();
+    await expect(page.locator('#text')).toHaveText('Nur einmal im Editor');
 });
 
 test('a later failed file does not discard previews or prevent saving successful uploads', async ({ page }) => {

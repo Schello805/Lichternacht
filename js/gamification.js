@@ -1,8 +1,8 @@
 import { state } from './state.js';
-import { createProximityDwell } from './proximity-dwell.js?v=1.4.352';
-import { isStationCancelled, countAvailableStations } from './station-status.js?v=1.4.352';
-import { STATION_ARRIVAL_RADIUS_METERS, stationCoordinates, distanceMeters } from './round-trip.js?v=1.4.352';
-import { canUseFirestore, noteFirestoreError } from './firebase-quota.js?v=1.4.352';
+import { createProximityDwell } from './proximity-dwell.js?v=1.4.353';
+import { isStationCancelled, countAvailableStations } from './station-status.js?v=1.4.353';
+import { STATION_ARRIVAL_RADIUS_METERS, stationCoordinates, distanceMeters } from './round-trip.js?v=1.4.353';
+import { canUseFirestore, noteFirestoreError } from './firebase-quota.js?v=1.4.353';
 import {
     showToast,
     getDistance,
@@ -11,12 +11,12 @@ import {
     markStationVisited,
     removeStationVisited,
     vibrateFeedback
-} from './utils.js?v=1.4.352';
-import * as utils from './utils.js?v=1.4.352';
-import { getAnonymousAuditId, recordAuditEvent } from './audit.js?v=1.4.352';
-import { showProximityRadius } from './maplibre-map.js?v=1.4.352';
-import { queueOfflineAction, flushOfflineActions, getCheckinSyncStatus } from './offline-sync.js?v=1.4.352';
-import { recordCheckinDiagnostic } from './checkin-diagnostics.js?v=1.4.352';
+} from './utils.js?v=1.4.353';
+import * as utils from './utils.js?v=1.4.353';
+import { getAnonymousAuditId, recordAuditEvent } from './audit.js?v=1.4.353';
+import { showProximityRadius } from './maplibre-map.js?v=1.4.353';
+import { queueOfflineAction, flushOfflineActions, getCheckinSyncStatus } from './offline-sync.js?v=1.4.353';
+import { recordCheckinDiagnostic } from './checkin-diagnostics.js?v=1.4.353';
 
 function isPassActiveToday() {
     const w = (typeof utils.getConfiguredEventWindow === 'function') ? utils.getConfiguredEventWindow() : null;

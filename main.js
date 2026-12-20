@@ -1,17 +1,17 @@
 import { state } from './js/state.js';
-import { countAvailableStations } from './js/station-status.js?v=1.4.352';
-import { getExplicitProgramPhase } from './js/event-duration.js?v=1.4.352';
-import { initStationActivity, setStationActivityConsent } from './js/station-activity.js?v=1.4.352';
-import { initCheckinDiagnostics, setCheckinDiagnosticsConsent } from './js/checkin-diagnostics.js?v=1.4.352';
-import { bindProgramPush, initProgramPush, isProgramPushActive } from './js/program-push.js?v=1.4.352';
-import { shareStation, showToast } from './js/utils.js?v=1.4.352';
-import * as utils from './js/utils.js?v=1.4.352';
-import { initFirebase } from './js/firebase-init.js?v=1.4.352';
-import { requestLocalPasswordReset } from './js/local-auth.js?v=1.4.352';
-import { initMap, updateMapTiles, locateUser, resumeGrantedLocation, pauseLocationTracking, calculateRoute, clearRoute, resetMap, refreshMapMarkers, toggleSatelliteView, toggleOverviewRoute, startOverviewNavigation, skipOverviewNavigationStation, toggleMapEditMode } from './js/maplibre-map.js?v=1.4.352';
-import { hydrateVisitorDataCache, loadData, refreshVisitorDataIfStale, syncGlobalConfig } from './js/data.js?v=1.4.352';
-import { initAuthListener, performLogin, logoutAdmin, createNewUser } from './js/auth.js?v=1.4.352';
-import { initPresence, initAutoCheckin, toggleLike, toggleFavorite, checkIn, undoCheckIn, checkProximity, executeSmartAction, updatePassProgress } from './js/gamification.js?v=1.4.352';
+import { countAvailableStations } from './js/station-status.js?v=1.4.353';
+import { getExplicitProgramPhase } from './js/event-duration.js?v=1.4.353';
+import { initStationActivity, setStationActivityConsent } from './js/station-activity.js?v=1.4.353';
+import { initCheckinDiagnostics, setCheckinDiagnosticsConsent } from './js/checkin-diagnostics.js?v=1.4.353';
+import { bindProgramPush, initProgramPush, isProgramPushActive } from './js/program-push.js?v=1.4.353';
+import { shareStation, showToast } from './js/utils.js?v=1.4.353';
+import * as utils from './js/utils.js?v=1.4.353';
+import { initFirebase } from './js/firebase-init.js?v=1.4.353';
+import { requestLocalPasswordReset } from './js/local-auth.js?v=1.4.353';
+import { initMap, updateMapTiles, locateUser, resumeGrantedLocation, pauseLocationTracking, calculateRoute, clearRoute, resetMap, refreshMapMarkers, toggleSatelliteView, toggleOverviewRoute, startOverviewNavigation, skipOverviewNavigationStation, toggleMapEditMode } from './js/maplibre-map.js?v=1.4.353';
+import { hydrateVisitorDataCache, loadData, refreshVisitorDataIfStale, syncGlobalConfig } from './js/data.js?v=1.4.353';
+import { initAuthListener, performLogin, logoutAdmin, createNewUser } from './js/auth.js?v=1.4.353';
+import { initPresence, initAutoCheckin, toggleLike, toggleFavorite, checkIn, undoCheckIn, checkProximity, executeSmartAction, updatePassProgress } from './js/gamification.js?v=1.4.353';
 import {
     openModal, closeModal, switchTab, toggleDarkMode, initializeThemePreference, setThemePreference, toggleThemeMenu,
     openHelpModal, closeHelpModal, saveStationChanges, cancelStationEdit, deleteStation,
@@ -20,12 +20,12 @@ import {
     fillStationCoords, searchStationAddress, createEventForStation, openNewEvent, clearStationImage, startStationPicker,
     openBugReportModal, submitBugReport, editEvent, applyStationToEvent, unlinkEventFromStation,
     renderList, renderTimeline, renderFilterBar, openStation, openProgramEvent, startEventPicker, refreshStationList, updateStationDistances, checkPlanningMode, flyToStation, flyToProgramEvent, closePlanningBanner, openRoutePlan, updateProgramOverview
-} from './js/ui.js?v=1.4.352';
-import { buildPassParticipationEmailHtml, buildPrizeClaimEmailHtml } from './js/email.js?v=1.4.352';
-import { recordAuditEvent } from './js/audit.js?v=1.4.352';
-import { updateHeaderCountdown } from './js/header-countdown.js?v=1.4.352';
-import { initPwaInstall, triggerPwaInstall, getInstallGuidance } from './js/pwa-install.js?v=1.4.352';
-import { initOfflineSync, flushOfflineActions, getCheckinSyncSummary } from './js/offline-sync.js?v=1.4.352';
+} from './js/ui.js?v=1.4.353';
+import { buildPassParticipationEmailHtml, buildPrizeClaimEmailHtml } from './js/email.js?v=1.4.353';
+import { recordAuditEvent } from './js/audit.js?v=1.4.353';
+import { updateHeaderCountdown } from './js/header-countdown.js?v=1.4.353';
+import { initPwaInstall, triggerPwaInstall, getInstallGuidance } from './js/pwa-install.js?v=1.4.353';
+import { initOfflineSync, flushOfflineActions, getCheckinSyncSummary } from './js/offline-sync.js?v=1.4.353';
 
 window.__appStartupPhase = 'module-loaded';
 
@@ -35,7 +35,7 @@ window.addEventListener('lichternacht:checkin-sync', () => {
 });
 
 // Bind to Window for HTML access
-const APP_VERSION = "1.4.352";
+const APP_VERSION = "1.4.353";
 console.log(`Lichternacht App v${APP_VERSION} loaded`);
 window.APP_VERSION = APP_VERSION;
 const adminReleaseVersion = document.getElementById('admin-release-version');

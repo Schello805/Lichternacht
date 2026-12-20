@@ -7,8 +7,8 @@
     <meta name="description" content="Rückblicke, Geschichten, Fotos und Videos aus der Lichternacht Bechhofen.">
     <link rel="icon" href="icon.png">
     <link rel="stylesheet" href="vendor/fonts/fonts.css">
-    <link rel="stylesheet" href="css/impressions.css?v=1.4.352">
-    <script type="module" src="js/impressions.js?v=1.4.352"></script>
+    <link rel="stylesheet" href="css/impressions.css?v=1.4.353">
+    <script type="module" src="js/impressions.js?v=1.4.353"></script>
 </head>
 <body>
     <header><a href="./index.html">← Zur App</a><a href="./help.html">Informationen</a></header>
@@ -19,8 +19,8 @@
         <p id="status" role="status">Rückblicke werden geladen …</p>
         <section id="album" hidden><div id="story"></div><div id="photos" class="photos"></div></section>
         <section id="editor" hidden aria-label="Impressionen verwalten">
-            <h2>Jahresrückblick bearbeiten</h2>
             <p>Nur veröffentlichte Rückblicke erscheinen in der Jahresliste. Hochgeladene Dateien sind jedoch mit ihrer URL abrufbar – auch bei Entwürfen. Lade nur Fotos und Videos hoch, deren Nutzung und Abbildung der Personen geklärt sind.</p>
+            <div id="public-view-row" class="actions" hidden><a id="public-view" target="_blank" rel="noopener noreferrer">Öffentliche Ansicht öffnen</a><span class="public-view-hint">Gespeicherter Stand · neuer Tab</span></div>
             <form id="album-form">
                 <label>Jahr<input id="year" type="number" min="2000" max="2099" required value="2026"></label>
                 <button id="load-year" type="button">Jahr öffnen / neu anlegen</button>

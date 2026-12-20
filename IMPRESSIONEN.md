@@ -4,6 +4,12 @@ Nach dem Update: Admin-Konsole → **Impressionen verwalten**. Die bestehende
 Admin-Anmeldung wird verwendet, kein zusätzliches Konto oder externer Dienst.
 Eine aktive lokale Datenbank und lokale Anmeldung sind erforderlich.
 
+Die Verwaltung zeigt ausschließlich den bearbeitbaren Rückblick, nicht zusätzlich
+denselben öffentlichen Beitrag darüber. Bei einem veröffentlichten Jahr öffnet
+**Öffentliche Ansicht öffnen** den zuletzt gespeicherten Stand separat in einem
+neuen Tab. Ungespeicherte Änderungen bleiben im Editor. Entwürfe haben keinen
+öffentlichen Ansichtslink. Das geladene Jahr bleibt beim Neuladen erhalten.
+
 1. Jahr wählen und **Jahr öffnen / neu anlegen** anklicken (2000–2099).
 2. Rückblicktext und Fotos ergänzen. JPEG, PNG oder WebP bis 20 MB je Original;
    höchstens 60 Fotos und Videos zusammen je Jahr. Der Browser erzeugt WebP-Vorschaubilder (max. 480 px)
