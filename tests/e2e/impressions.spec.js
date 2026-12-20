@@ -95,8 +95,17 @@ test('public gallery isolates years, escapes text and loads large photos only on
     for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        const typography = await page.locator('h1').evaluate(heading => {
+            const style = getComputedStyle(heading);
+            return { family: style.fontFamily, size: parseFloat(style.fontSize), weight: style.fontWeight };
+        });
+        expect(typography.family).toContain('Lato');
+        expect(typography.family).not.toContain('Cinzel');
+        expect(typography.size).toBeLessThanOrEqual(40);
+        expect(typography.weight).toBe('700');
         await page.screenshot({ path: `/tmp/impressions-${width}.png`, fullPage: true });
     }
+    expect(requests.some(url => /\/vendor\/fonts\/cinzel-/.test(url))).toBe(false);
     await page.getByRole('link', { name: '2025', exact: true }).click();
     await expect(page.locator('#story')).toHaveText('Vorjahr');
 });
