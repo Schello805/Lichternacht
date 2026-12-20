@@ -130,6 +130,40 @@ class ImpressionsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'richtext', 'richText': nodes})
 
+    def test_links_keep_formatted_text_and_survive_save_backup_and_restore(self):
+        for href in ['https://example.com/archiv?jahr=2026#fotos', 'http://example.com/', 'mailto:info@example.com']:
+            nodes = [{'tag': 'a', 'href': href, 'children': [{'tag': 'strong', 'children': [{'text': 'Mehr erfahren'}]}]}]
+            self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'richtext', 'richText': nodes})
+            self.assertEqual(self.database.records('impressions')[0]['data']['richText'], nodes)
+            self.assertEqual(self.database.records('impressions')[0]['data']['text'], 'Mehr erfahren')
+        backup = self.database.backup()
+        source = Path(self.directory.name) / 'links.json'
+        source.write_text(json.dumps(backup))
+        target = Path(self.directory.name) / 'links.sqlite3'
+        db_tests.importer.import_backup(source, target)
+        self.assertEqual(db_tests.LocalDatabase(target).records('impressions'), self.database.records('impressions'))
+
+    def test_links_reject_unsafe_urls_nested_anchors_and_extra_attributes(self):
+        for href in ['javascript:alert(1)', 'data:text/html,test', 'file:///etc/passwd', '/relative', 'https://user:secret@example.com', 'https://example.com\\evil', 'https://example.com/\npath', 'https://example.com:99999', 'mailto:info@example.com?subject=Header', 'a' * 2049]:
+            with self.assertRaises(ValueError):
+                self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'richtext', 'richText': [{'tag': 'a', 'href': href, 'children': [{'text': 'Text'}]}]})
+        anchor = {'tag': 'a', 'href': 'https://example.com/', 'children': [{'text': 'Text'}]}
+        for nodes in [[{**anchor, 'onclick': 'alert(1)'}], [{**anchor, 'children': [anchor]}], [{'tag': 'a', 'children': []}]]:
+            with self.assertRaises(ValueError):
+                self.database.write('set', 'impressions', '2026', {**self.album, 'textFormat': 'richtext', 'richText': nodes})
+
+    def test_visitors_cannot_read_drafts_modify_delete_or_batch_write_albums(self):
+        self.database.write('set', 'impressions', '2026', self.album)
+        for user in [None, 'visitor']:
+            handler = self.handler('/api/local-data?collection=impressions&id=2026', user=user)
+            handler.do_GET()
+            self.assertEqual(handler.responses[0][0], 403)
+            for payload in [{'action': 'set', 'collection': 'impressions', 'id': '2026', 'data': {**self.album, 'published': True}}, {'action': 'delete', 'collection': 'impressions', 'id': '2026'}, {'operations': [{'action': 'delete', 'collection': 'impressions', 'id': '2026'}]}]:
+                handler = self.handler('/api/local-data', payload, user=user)
+                handler.do_POST()
+                self.assertEqual(handler.responses[0][0], 403)
+        self.assertEqual(self.database.records('impressions')[0]['data'], self.album)
+
     def test_video_upload_checks_admin_size_type_and_container(self):
         handler = self.handler('/api/impression-video')
         handler.do_POST()

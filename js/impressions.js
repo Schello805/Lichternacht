@@ -1,6 +1,5 @@
-import { renderImpressionText } from './impression-text.js?v=1.4.351';
-import { compressImpressionCanvas } from './impression-image.js?v=1.4.351';
-import { createImpressionEditor } from './impression-editor.js?v=1.4.351';
+import { renderImpressionText } from './impression-text.js?v=1.4.352';
+import { compressImpressionCanvas } from './impression-image.js?v=1.4.352';
 
 const byId = id => document.getElementById(id);
 let draft = { text: '', textFormat: 'markdown', published: false, photos: [] };
@@ -253,6 +252,7 @@ async function start() {
     if (new URLSearchParams(location.search).get('admin') !== '1') return;
     try {
         if (!(await request('./api/local-admin')).isAdmin) throw new Error('Bitte zuerst über die Admin-Konsole anmelden und „Impressionen verwalten“ erneut öffnen.');
+        const { createImpressionEditor } = await import('./impression-editor.js?v=1.4.352');
         textEditor = createImpressionEditor(byId('text'), byId('format-tools'), data => {
             Object.assign(draft, data);
             dirty = true;
