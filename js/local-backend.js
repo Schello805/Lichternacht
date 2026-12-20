@@ -1,5 +1,6 @@
 import { state } from './state.js';
-import { installLocalRecords } from './local-records.js?v=1.4.349';
+import { installLocalRecords } from './local-records.js?v=1.4.350';
+import { attachServiceError } from './service-errors.js?v=1.4.350';
 
 export async function initializeLocalBackend() {
     let snapshot;
@@ -8,16 +9,20 @@ export async function initializeLocalBackend() {
     try {
         const response = await fetch('./api/local-data', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
         if (response.status === 404) {
-            if (requiresLocalBackend) throw new Error('Die lokale Datenquelle ist nicht erreichbar. Automatischer Datenbankwechsel wurde verhindert.');
+            if (requiresLocalBackend) throw attachServiceError(new Error('Die lokale Datenquelle ist nicht erreichbar. Automatischer Datenbankwechsel wurde verhindert.'), '/api/local-data', 404);
             try { localStorage.removeItem('local_backend_enabled'); } catch {}
             return false;
         }
         requiresLocalBackend = true;
-        if (!response.ok) throw new Error('Lokale Datenbank nicht verfügbar');
+        if (!response.ok) throw attachServiceError(new Error('Lokale Datenbank nicht verfügbar'), '/api/local-data', response.status);
         snapshot = await response.json();
-        if (!snapshot.ok || !Array.isArray(snapshot.stations) || !Array.isArray(snapshot.events)) throw new Error('Ungültige Datenbankantwort');
+        if (!snapshot.ok || !Array.isArray(snapshot.stations) || !Array.isArray(snapshot.events)) {
+            const error = new Error('Ungültige Datenbankantwort');
+            error.code = 'invalid-response';
+            throw error;
+        }
     } catch (error) {
-        throw error;
+        throw attachServiceError(error, '/api/local-data');
     }
     const original = { ...state.fb };
     let readPromise = null;
@@ -35,10 +40,10 @@ export async function initializeLocalBackend() {
     const read = () => {
         if (!readPromise) readPromise = fetch('./api/local-data', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
             .then(async response => {
-                if (!response.ok) throw new Error('Lokale Datenbank nicht verfügbar');
+                if (!response.ok) throw attachServiceError(new Error('Lokale Datenbank nicht verfügbar'), '/api/local-data', response.status);
                 snapshot = await response.json();
                 return snapshot;
-            }).finally(() => { readPromise = null; });
+            }).catch(error => { throw attachServiceError(error, '/api/local-data'); }).finally(() => { readPromise = null; });
         return readPromise;
     };
     const documentSnapshot = (reference, data) => ({ id: reference.id, ref: reference, exists: () => data !== undefined, data: () => data });

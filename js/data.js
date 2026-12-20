@@ -1,9 +1,10 @@
 import { state } from './state.js';
-import { canUseFirestore, noteFirestoreError } from './firebase-quota.js?v=1.4.349';
-import { showToast } from './utils.js?v=1.4.349';
+import { canUseFirestore, noteFirestoreError } from './firebase-quota.js?v=1.4.350';
+import { showToast } from './utils.js?v=1.4.350';
 import { validateStations, validateEvents } from './validate.js';
-import { applyLikesResetToken } from './client-reset.js?v=1.4.349';
-import { preloadImage } from './image-preload.js?v=1.4.349';
+import { applyLikesResetToken } from './client-reset.js?v=1.4.350';
+import { preloadImage } from './image-preload.js?v=1.4.350';
+import { describeServiceError } from './service-errors.js?v=1.4.350';
 
 export const seedStations = [
     { id: 1, name: "Deutsches Pinsel- & Bürstenmuseum", desc: "Genussgalerie, Cocktails. Dinkelsbühler Str. 23", lat: 49.15714, lng: 10.5484, tags: ["drink", "food", "culture"], image: "https://images.unsplash.com/photo-1513883049090-d0b7439799bf?q=80&w=1000&auto=format&fit=crop" },
@@ -60,7 +61,11 @@ let remoteWriteCount = 0;
 function withTimeout(promise, label, timeoutMs = FIREBASE_READ_TIMEOUT_MS) {
     let timer;
     const timeout = new Promise((_, reject) => {
-        timer = window.setTimeout(() => reject(new Error(`${label} nach ${timeoutMs / 1000} Sekunden abgebrochen`)), timeoutMs);
+        timer = window.setTimeout(() => {
+            const error = new Error(`${label} nach ${timeoutMs / 1000} Sekunden abgebrochen`);
+            error.name = 'TimeoutError';
+            reject(error);
+        }, timeoutMs);
     });
     return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timer));
 }
@@ -180,7 +185,7 @@ export async function loadData(options = {}) {
             );
 
             if (loadStartedDuringWrite || remoteWriteCount > 0 || loadVersion !== remoteDataVersion) {
-                console.info('Firestore-Aktualisierung übersprungen, weil lokale Änderungen gespeichert werden.');
+                console.info('Aktualisierung der Veranstaltungsdaten übersprungen, weil lokale Änderungen gespeichert werden.');
             } else {
                 if (configSnap.exists()) {
                     const data = configSnap.data();
@@ -194,7 +199,7 @@ export async function loadData(options = {}) {
                 }
 
                 if (sSnap.empty) {
-                    console.log("Firestore stations empty, using seed data");
+                    console.info('Die Datenquelle enthält keine Stationen. Mitgelieferte Ausgangsdaten werden verwendet.');
                     state.stations = [...seedStations];
                 } else {
                     state.stations = [];
@@ -202,7 +207,7 @@ export async function loadData(options = {}) {
                 }
 
                 if (eSnap.empty) {
-                    console.log("Firestore events empty, using seed data");
+                    console.info('Die Datenquelle enthält keine Programmpunkte. Mitgelieferte Ausgangsdaten werden verwendet.');
                     state.events = [...seedEvents];
                 } else {
                     state.events = [];
@@ -213,9 +218,10 @@ export async function loadData(options = {}) {
                 preloadVisitorImages();
             }
         } catch (e) {
-            noteFirestoreError(e);
-            console.warn("Firestore load failed (CORS/Offline?), keeping cached data.", e);
-            if (!silent) showToast('Verbindungsproblem: Zeige lokale Daten.', 'info');
+            if (!state.localBackend) noteFirestoreError(e);
+            const diagnostic = describeServiceError(e, { service: state.localBackend ? 'Lokaler Datendienst' : 'Datendienst', endpoint: state.localBackend ? '/api/local-data' : '' });
+            console.warn(`${diagnostic.message} Vorhandene Daten werden weiter angezeigt.`, diagnostic);
+            if (!silent) showToast('Aktuelle Daten nicht erreichbar. Die vorhandene Ansicht bleibt erhalten.', 'info');
             if (!Array.isArray(state.stations) || !state.stations.length) state.stations = [...seedStations];
             if (!Array.isArray(state.events) || !state.events.length) state.events = [...seedEvents];
         }

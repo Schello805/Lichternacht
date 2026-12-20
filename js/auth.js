@@ -1,8 +1,9 @@
 import { state } from './state.js';
-import { showToast } from './utils.js?v=1.4.349';
-import { loadData } from './data.js?v=1.4.349';
-import { refreshMapMarkers } from './maplibre-map.js?v=1.4.349';
-import { renderTimeline } from './ui.js?v=1.4.349';
+import { showToast } from './utils.js?v=1.4.350';
+import { loadData } from './data.js?v=1.4.350';
+import { refreshMapMarkers } from './maplibre-map.js?v=1.4.350';
+import { renderTimeline } from './ui.js?v=1.4.350';
+import { attachServiceError, describeServiceError } from './service-errors.js?v=1.4.350';
 
 function setLoginError(message = '') {
     const errorElement = document.getElementById('login-error');
@@ -11,7 +12,7 @@ function setLoginError(message = '') {
     errorElement.classList.toggle('hidden', !message);
 }
 
-async function waitForFirebaseAuth(timeoutMs = 8000) {
+async function waitForAuth(timeoutMs = 8000) {
     const isReady = () => state.fb && typeof state.fb.signInWithEmailAndPassword === 'function';
     if (isReady()) return true;
 
@@ -24,7 +25,6 @@ async function waitForFirebaseAuth(timeoutMs = 8000) {
 }
 
 export async function performLogin() {
-    console.log("performLogin called");
     const email = document.getElementById('admin-email').value;
     const pass = document.getElementById('admin-pass').value;
 
@@ -34,16 +34,16 @@ export async function performLogin() {
         return;
     }
 
-    if (!await waitForFirebaseAuth()) {
+    if (!await waitForAuth()) {
         // Local-dev fallback: allow enabling admin mode without Firebase so you can test station creation.
         // This is intentionally limited to localhost environments.
         const isLocalhost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-        if (isLocalhost) {
+        if (isLocalhost && !state.authInitializationError) {
             state.useLocalStorage = true;
             setAdminState(true);
             const modal = document.getElementById('login-modal');
             if (modal) modal.classList.add('hidden');
-            showToast('Lokaler Admin-Modus aktiviert (ohne Firebase Sync)', 'info');
+            showToast('Lokaler Entwicklungsmodus aktiviert (ohne Server-Synchronisierung)', 'info');
             if (window.pendingAdminOpen && window.toggleAdminPanel) {
                 window.pendingAdminOpen = false;
                 window.toggleAdminPanel();
@@ -51,32 +51,28 @@ export async function performLogin() {
             return;
         }
 
-        setLoginError('Anmeldung ist gerade nicht verfügbar. Bitte Verbindung prüfen und erneut versuchen.');
-        console.error("Firebase auth functions missing in state.fb");
+        const diagnostic = state.authInitializationError || describeServiceError({ code: 'auth/not-ready' }, { service: 'Anmeldedienst' });
+        setLoginError(diagnostic.message);
+        console.error(diagnostic.message, diagnostic);
         return;
     }
 
     try {
-        console.log("Attempting sign in...");
         await state.fb.signInWithEmailAndPassword(state.auth, email, pass);
-        console.log("Sign in successful");
 
         const modal = document.getElementById('login-modal');
         if (modal) {
             modal.classList.add('hidden');
             setLoginError();
-            console.log("Modal closed");
         } else {
-            console.error("Login modal not found");
+            console.error('Anmeldung bestätigt, aber der Anmeldedialog wurde im Dokument nicht gefunden. Bitte die Seite neu laden.');
         }
 
         showToast('Erfolgreich angemeldet', 'success');
     } catch (e) {
-        console.error("Login error:", e);
-        const message = e?.code === 'auth/invalid-credential'
-            ? 'E-Mail oder Passwort ist nicht korrekt.'
-            : 'Anmeldung fehlgeschlagen. Bitte erneut versuchen.';
-        setLoginError(message);
+        const diagnostic = describeServiceError(e, { service: state.localAuth ? 'Lokaler Anmeldedienst' : 'Anmeldedienst', endpoint: state.localAuth ? '/api/local-auth/login' : '' });
+        console.error(diagnostic.message, diagnostic);
+        setLoginError(diagnostic.message);
     }
 }
 
@@ -100,7 +96,7 @@ export async function createNewUser(email, pass) {
     if (!confirm(message)) return;
 
     if (!state.fb || typeof state.fb.createUserWithEmailAndPassword !== 'function') {
-        showToast('Nicht verfügbar ohne Firebase (config.js fehlt?)', 'error');
+        showToast('Benutzerverwaltung nicht verfügbar: Der Anmeldedienst ist noch nicht bereit. Bitte Verbindung prüfen und die Seite neu laden.', 'error');
         return;
     }
 
@@ -164,7 +160,12 @@ export function initAuthListener() {
                 try {
                     const response = await fetch('./api/local-admin', { headers: { Authorization: `Bearer ${await user.getIdToken()}` }, cache: 'no-store' });
                     const result = await response.json();
-                    if (!response.ok || !result.isAdmin) throw new Error('Keine lokale Admin-Berechtigung');
+                    if (!response.ok) throw attachServiceError(new Error('Admin-Prüfung abgelehnt'), '/api/local-admin', response.status);
+                    if (!result.isAdmin) {
+                        const error = new Error('Keine lokale Admin-Berechtigung');
+                        error.code = 'auth/permission-denied';
+                        throw error;
+                    }
                     setAdminState(true);
                     btn.innerText = 'Admin';
                     await loadData();
@@ -174,7 +175,9 @@ export function initAuthListener() {
                     }
                 } catch (error) {
                     setAdminState(false);
-                    showToast('Admin-Berechtigung konnte nicht geprüft werden.', 'error');
+                    const diagnostic = describeServiceError(error, { service: 'Lokale Admin-Prüfung', endpoint: '/api/local-admin' });
+                    console.error(diagnostic.message, diagnostic);
+                    showToast(diagnostic.message, 'error');
                 }
                 return;
             }

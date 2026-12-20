@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { getStationActivityToken } from './station-activity.js?v=1.4.349';
+import { getStationActivityToken } from './station-activity.js?v=1.4.350';
 
 export function installLocalRecords(appId) {
     const core = { ...state.fb };
@@ -37,6 +37,8 @@ export function installLocalRecords(appId) {
         const result = await response.json();
         if (!response.ok) {
             const error = new Error(result.error || 'Lokale Datenbank nicht verfügbar');
+            error.status = response.status;
+            error.endpoint = '/api/local-data';
             error.code = response.status === 403 ? 'permission-denied' : 'unavailable';
             error.permanent = result.permanent === true;
             throw error;

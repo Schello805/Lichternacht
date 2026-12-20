@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
+import { attachServiceError, describeServiceError } from '../js/service-errors.js';
 
 test('push client requires deliberate permission, confirmed server subscription and retries withdrawal', async () => {
     const source = await readFile(new URL('../js/program-push.js', import.meta.url), 'utf8');
@@ -12,7 +13,7 @@ test('push client requires deliberate permission, confirmed server subscription 
     const device = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', toJSON() { return { endpoint: this.endpoint, keys: {} }; }, unsubscribe: async () => { subscription = null; return true; } };
     const registration = { active: true, pushManager: { getSubscription: async () => subscription, subscribe: async () => { subscribeCalls++; subscription = device; return device; } } };
     const context = vm.createContext({
-        console, URL, AbortSignal, Uint8Array, atob, setTimeout: () => 1, clearTimeout() {},
+        console, URL, AbortSignal, Uint8Array, atob, attachServiceError, describeServiceError, setTimeout: () => 1, clearTimeout() {},
         navigator: { userAgent: 'Android', serviceWorker: { getRegistration: async () => registration } },
         window: { isSecureContext: true, PushManager: {}, Notification: notification, dispatchEvent() {}, matchMedia: () => ({ matches: false }) },
         Notification: notification, CustomEvent: class {},
@@ -77,7 +78,7 @@ test('push initialization shares in-flight reads, caches configuration briefly a
     let fail = false;
     const delays = [];
     const context = vm.createContext({
-        AbortSignal, Date: { now: () => now }, Promise, console,
+        AbortSignal, Date: { now: () => now }, Promise, console, attachServiceError, describeServiceError,
         document: { hidden: false },
         navigator: { userAgent: 'Android', onLine: true, serviceWorker: { getRegistration: async () => null } },
         window: { isSecureContext: true, PushManager: {}, Notification: {}, matchMedia: () => ({ matches: false }), dispatchEvent() {} },

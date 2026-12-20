@@ -1,6 +1,6 @@
 import { state } from './state.js';
-import { getCalendarEventWindow } from './event-calendar.js?v=1.4.349';
-import { DIAGNOSTIC_LABELS } from './usage-analytics.js?v=1.4.349';
+import { getCalendarEventWindow } from './event-calendar.js?v=1.4.350';
+import { DIAGNOSTIC_LABELS } from './usage-analytics.js?v=1.4.350';
 
 const CONSENT_KEY = 'checkin_diagnostics_consent_v1';
 const RECORDS_KEY = 'checkin_diagnostics_queue_v1';

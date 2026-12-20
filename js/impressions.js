@@ -1,6 +1,6 @@
-import { renderImpressionText } from './impression-text.js?v=1.4.349';
-import { compressImpressionCanvas } from './impression-image.js?v=1.4.349';
-import { createImpressionEditor } from './impression-editor.js?v=1.4.349';
+import { renderImpressionText } from './impression-text.js?v=1.4.350';
+import { compressImpressionCanvas } from './impression-image.js?v=1.4.350';
+import { createImpressionEditor } from './impression-editor.js?v=1.4.350';
 
 const byId = id => document.getElementById(id);
 let draft = { text: '', textFormat: 'markdown', published: false, photos: [] };
