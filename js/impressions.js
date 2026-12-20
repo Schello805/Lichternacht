@@ -1,5 +1,5 @@
-import { renderImpressionText } from './impression-text.js?v=1.4.352';
-import { compressImpressionCanvas } from './impression-image.js?v=1.4.352';
+import { renderImpressionText } from './impression-text.js?v=1.4.353';
+import { compressImpressionCanvas } from './impression-image.js?v=1.4.353';
 
 const byId = id => document.getElementById(id);
 let draft = { text: '', textFormat: 'markdown', published: false, photos: [] };
@@ -7,6 +7,7 @@ let loadedYear = null;
 let dirty = false;
 let busy = false;
 let textEditor;
+let savedPublished = false;
 try {
     const preference = localStorage.getItem('themePreference');
     const legacy = localStorage.getItem('darkMode');
@@ -23,6 +24,18 @@ async function request(url, data) {
 
 function safePhoto(url, video = false) {
     return typeof url === 'string' && (video ? /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.(mp4|webm)$/ : /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.(webp|jpg)$/).test(url);
+}
+
+function setRobots(content) {
+    const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'robots' }));
+    robots.content = content;
+}
+
+function updateAdminView() {
+    document.querySelector('h1').textContent = `Jahresrückblick ${loadedYear} bearbeiten`;
+    document.title = `Rückblick ${loadedYear} bearbeiten – Lichternacht Bechhofen`;
+    byId('public-view-row').hidden = !savedPublished;
+    byId('public-view').href = `./impressionen.html?year=${loadedYear}`;
 }
 
 function pauseInlineVideos() {
@@ -113,8 +126,7 @@ async function showPublic() {
     if (!selected && year) result = await request(`./api/impressions?year=${year}`);
     const album = result.album;
     releaseInlineVideos(byId('photos'));
-    const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'robots' }));
-    robots.content = album && !new URLSearchParams(location.search).has('admin') ? 'index,follow' : 'noindex,follow';
+    setRobots(album && !new URLSearchParams(location.search).has('admin') ? 'index,follow' : 'noindex,follow');
     byId('album').hidden = !album;
     byId('status').textContent = album ? '' : 'Hier erscheinen künftig unsere Rückblicke. Aktuell ist für dieses Jahr noch nichts veröffentlicht.';
     if (!album) return;
@@ -183,7 +195,12 @@ async function loadDraft() {
     const result = await request(`./api/local-data?collection=impressions&id=${year}`);
     draft = result.records[0]?.data || { text: '', textFormat: 'markdown', published: false, photos: [] };
     loadedYear = year;
+    savedPublished = draft.published === true;
     dirty = false;
+    updateAdminView();
+    const url = new URL(location.href);
+    url.searchParams.set('year', year);
+    history.replaceState(null, '', url);
     renderEditor();
     byId('editor-status').textContent = `${year} geöffnet. Noch nicht vorhandene Rückblicke werden beim Speichern angelegt.`;
 }
@@ -248,17 +265,28 @@ async function uploadVideo(file) {
 window.addEventListener('beforeunload', event => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } });
 
 async function start() {
-    try { await showPublic(); } catch { byId('status').textContent = 'Rückblicke konnten nicht geladen werden. Bitte später erneut versuchen.'; }
-    if (new URLSearchParams(location.search).get('admin') !== '1') return;
+    const params = new URLSearchParams(location.search);
+    if (params.get('admin') !== '1') {
+        try { await showPublic(); } catch { byId('status').textContent = 'Rückblicke konnten nicht geladen werden. Bitte später erneut versuchen.'; }
+        return;
+    }
+    document.body.dataset.view = 'admin';
+    document.querySelector('h1').textContent = 'Jahresrückblicke verwalten';
+    document.title = 'Rückblicke verwalten – Lichternacht Bechhofen';
+    byId('years').hidden = true;
+    byId('status').textContent = 'Admin-Anmeldung wird geprüft …';
+    setRobots('noindex,follow');
     try {
         if (!(await request('./api/local-admin')).isAdmin) throw new Error('Bitte zuerst über die Admin-Konsole anmelden und „Impressionen verwalten“ erneut öffnen.');
-        const { createImpressionEditor } = await import('./impression-editor.js?v=1.4.352');
+        const { createImpressionEditor } = await import('./impression-editor.js?v=1.4.353');
         textEditor = createImpressionEditor(byId('text'), byId('format-tools'), data => {
             Object.assign(draft, data);
             dirty = true;
         });
+        if (/^20\d{2}$/.test(params.get('year') || '')) byId('year').value = params.get('year');
         await loadDraft();
         byId('editor').hidden = false;
+        byId('status').textContent = '';
     } catch (error) { byId('status').textContent = error.message; return; }
     byId('load-year').onclick = () => {
         if (!dirty || confirm('Ungespeicherte Änderungen verwerfen?')) void withBusy(loadDraft);
@@ -272,8 +300,9 @@ async function start() {
             if (draft.text.length > 12000) throw new Error('Der Rückblick darf höchstens 12.000 Zeichen enthalten. Bitte etwas kürzen.');
             draft.published = byId('published').checked;
             await request('./api/local-data', { action: 'set', collection: 'impressions', id: loadedYear, data: draft });
+            savedPublished = draft.published;
             dirty = false;
-            await showPublic();
+            updateAdminView();
             byId('editor-status').textContent = draft.published ? 'Gespeichert und veröffentlicht.' : 'Entwurf gespeichert. Öffentlich nicht sichtbar.';
         });
     };
@@ -283,7 +312,6 @@ async function start() {
             await request('./api/local-data', { action: 'delete', collection: 'impressions', id: loadedYear });
             dirty = false;
             await loadDraft();
-            await showPublic();
             byId('editor-status').textContent = 'Jahresrückblick gelöscht.';
         });
     };
