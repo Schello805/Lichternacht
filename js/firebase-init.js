@@ -1,7 +1,7 @@
 import { state } from './state.js';
-import { initializeLocalBackend } from './local-backend.js?v=1.4.350';
-import { initializeLocalAuth } from './local-auth.js?v=1.4.350';
-import { describeServiceError } from './service-errors.js?v=1.4.350';
+import { initializeLocalBackend } from './local-backend.js?v=1.4.351';
+import { initializeLocalAuth } from './local-auth.js?v=1.4.351';
+import { describeServiceError } from './service-errors.js?v=1.4.351';
 
 export async function initFirebase() {
     state.authInitializationError = null;

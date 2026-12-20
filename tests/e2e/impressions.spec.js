@@ -2,6 +2,33 @@ import { expect, test } from '@playwright/test';
 
 const photo = { src: '/downloads/impressions/full.webp', thumb: '/downloads/impressions/thumb.webp', caption: 'Lichter und Begegnungen' };
 
+async function createVideo(page, width = 32, height = 32) {
+    return page.evaluate(async ({ width, height }) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const stream = canvas.captureStream(10);
+        const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+        const chunks = [];
+        const done = new Promise(resolve => {
+            recorder.ondataavailable = event => chunks.push(event.data);
+            recorder.onstop = async () => resolve(Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer())));
+        });
+        recorder.start();
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#192337';
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = '#c58a27';
+        context.fillRect(width / 4, height / 4, width / 2, height / 2);
+        const poster = canvas.toDataURL('image/png').split(',')[1];
+        await new Promise(resolve => setTimeout(resolve, 300));
+        recorder.stop();
+        const bytes = await done;
+        stream.getTracks().forEach(track => track.stop());
+        return { bytes, poster };
+    }, { width, height });
+}
+
 async function setup(page, admin = false) {
     const preview = await page.evaluate(() => {
         const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480;
@@ -98,23 +125,36 @@ test('admin can publish drafts upload compressed photos caption reorder remove a
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,follow');
 });
 
-test('videos stay unloaded until opened and stop on close', async ({ page }) => {
+for (const [orientation, width, height] of [['portrait', 640, 1120], ['landscape', 1120, 640]]) test(`inline video preserves ${orientation} without loading before the click or opening a modal`, async ({ page }) => {
     const albums = await setup(page);
+    const clip = await createVideo(page, width, height);
     albums['2026'].published = true;
-    albums['2026'].photos = [{ kind: 'video', src: '/downloads/impressions/clip.mp4', thumb: photo.thumb, caption: 'Unser Film' }];
+    albums['2026'].photos = [{ kind: 'video', src: '/downloads/impressions/clip.webm', thumb: photo.thumb, caption: 'Unser Film' }];
+    await page.route('**/downloads/impressions/clip.webm', route => route.fulfill({ contentType: 'video/webm', body: Buffer.from(clip.bytes) }));
+    await page.route('**/downloads/impressions/thumb.webp', route => route.fulfill({ contentType: 'image/png', body: Buffer.from(clip.poster, 'base64') }));
     const requests = [];
     page.on('request', request => requests.push(request.url()));
     await page.goto('/impressionen.html?year=2026');
-    await expect(page.getByRole('button', { name: 'Video öffnen: Unser Film' })).toBeVisible();
-    expect(requests.some(url => url.endsWith('/clip.mp4'))).toBe(false);
-    await expect(page.locator('#large-video')).not.toHaveAttribute('src');
-    await page.getByRole('button', { name: 'Video öffnen: Unser Film' }).click();
-    await expect(page.locator('#large-video')).toBeVisible();
-    await expect(page.locator('#large-video')).toHaveAttribute('src', '/downloads/impressions/clip.mp4');
-    await expect(page.locator('#large-video')).toHaveAttribute('preload', 'none');
-    expect(await page.locator('#large-video').evaluate(video => video.controls && !video.autoplay && video.paused)).toBe(true);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#large-video')).not.toHaveAttribute('src');
+    await expect(page.getByRole('button', { name: 'Video abspielen: Unser Film' })).toBeVisible();
+    expect(requests.some(url => url.endsWith('/clip.webm'))).toBe(false);
+    await expect(page.locator('#photos video')).toHaveCount(0);
+    expect(await page.locator('.video-poster').evaluate(image => getComputedStyle(image).objectFit)).toBe('contain');
+    await page.getByRole('button', { name: 'Video abspielen: Unser Film' }).click();
+    const player = page.locator('#photos video.impression-video');
+    await expect(player).toBeVisible();
+    await expect(player).toHaveAttribute('src', '/downloads/impressions/clip.webm');
+    await expect(player).toHaveAttribute('preload', 'none');
+    await expect(page.locator('#lightbox')).not.toBeVisible();
+    await expect.poll(() => player.evaluate(video => video.videoWidth)).toBe(width);
+    expect(await player.evaluate(video => video.controls && video.playsInline && !video.autoplay)).toBe(true);
+    for (const viewportWidth of [390, 1280]) {
+        await page.setViewportSize({ width: viewportWidth, height: 844 });
+        const box = await player.boundingBox();
+        expect(Math.abs(box.width / box.height - width / height)).toBeLessThan(0.02);
+        expect(box.height).toBeLessThanOrEqual(844 * 0.7 + 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+        await page.screenshot({ path: `/tmp/impressions-video-${orientation}-${viewportWidth}.png`, fullPage: true });
+    }
 });
 
 test('admin uploads a video with a generated thumbnail and preserves its type', async ({ page }) => {
@@ -128,30 +168,41 @@ test('admin uploads a video with a generated thumbnail and preserves its type', 
     });
     await page.goto('/impressionen.html?admin=1');
     await expect(page.locator('#editor')).toBeVisible();
-    const bytes = await page.evaluate(async () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 32;
-        const stream = canvas.captureStream(10);
-        const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
-        const chunks = [];
-        const done = new Promise(resolve => {
-            recorder.ondataavailable = event => chunks.push(event.data);
-            recorder.onstop = async () => resolve(Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer())));
-        });
-        recorder.start();
-        canvas.getContext('2d').fillRect(0, 0, 32, 32);
-        await new Promise(resolve => setTimeout(resolve, 300));
-        recorder.stop();
-        const result = await done;
-        stream.getTracks().forEach(track => track.stop());
-        return result;
-    });
-    await page.locator('#upload').setInputFiles({ name: 'movie.webm', mimeType: 'video/webm', buffer: Buffer.from(bytes) });
+    const clip = await createVideo(page);
+    await page.locator('#upload').setInputFiles({ name: 'movie.webm', mimeType: 'video/webm', buffer: Buffer.from(clip.bytes) });
     await expect(page.locator('#editor-status')).toContainText('Medien vorbereitet');
     expect(uploaded).toBe(true);
     await page.locator('#save').click();
     await expect(page.locator('#editor-status')).toContainText('Entwurf gespeichert');
     expect(albums['2026'].photos[1]).toMatchObject({ kind: 'video', src: '/downloads/impressions/movie.webm', thumb: '/downloads/impressions/upload-1.webp' });
+});
+
+test('starting another inline video pauses the previous player', async ({ page }) => {
+    const albums = await setup(page);
+    const clip = await createVideo(page);
+    albums['2026'].published = true;
+    albums['2026'].photos = ['Erster Film', 'Zweiter Film'].map((caption, index) => ({ kind: 'video', src: `/downloads/impressions/clip-${index}.webm`, thumb: photo.thumb, caption }));
+    await page.route('**/downloads/impressions/clip-*.webm', route => route.fulfill({ contentType: 'video/webm', body: Buffer.from(clip.bytes) }));
+    await page.goto('/impressionen.html?year=2026');
+    await page.getByRole('button', { name: 'Video abspielen: Erster Film' }).click();
+    const first = page.locator('#photos video').first();
+    await first.evaluate(async player => { player.loop = true; await player.play(); });
+    expect(await first.evaluate(player => player.paused)).toBe(false);
+    await page.getByRole('button', { name: 'Video abspielen: Zweiter Film' }).click();
+    await expect.poll(() => first.evaluate(player => player.paused)).toBe(true);
+    await expect(page.locator('#photos video')).toHaveCount(2);
+    await expect(page.locator('#lightbox')).not.toBeVisible();
+});
+
+test('an unavailable inline video shows a useful message without opening a modal', async ({ page }) => {
+    const albums = await setup(page);
+    albums['2026'].published = true;
+    albums['2026'].photos = [{ kind: 'video', src: '/downloads/impressions/missing.mp4', thumb: photo.thumb, caption: 'Nicht erreichbar' }];
+    await page.route('**/downloads/impressions/missing.mp4', route => route.fulfill({ status: 404, body: '' }));
+    await page.goto('/impressionen.html?year=2026');
+    await page.getByRole('button', { name: 'Video abspielen: Nicht erreichbar' }).click();
+    await expect(page.locator('#photos .video-status')).toContainText('Video nicht verfügbar');
+    await expect(page.locator('#lightbox')).not.toBeVisible();
 });
 
 test('non-admin gets no editor and no draft', async ({ page }) => {

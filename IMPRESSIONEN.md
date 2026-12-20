@@ -48,8 +48,12 @@ Umgekehrt enthält die Kern-App keinen Galerie-Import und keine Galerie-Abfrage:
 nur normale Links im Infobereich und der Admin-Konsole. Die Daten liegen separat
 in SQLite-`documents`, Sammlung `impressions`, nicht im Start-Snapshot.
 Vorschaubilder verwenden Lazy Loading; große Fotos erst nach bewusstem Öffnen.
-Videos haben kein Autoplay und `preload="none"`. Die Videodatei wird erst beim
-Öffnen dem Player zugewiesen und beim Schließen wieder freigegeben.
+Videos haben kein Autoplay und `preload="none"`. Erst ein Klick auf **Video
+abspielen** lädt die Datei und startet den Player direkt in der Karte, ohne Modal.
+Der native Player nutzt die Videoausrichtung und erhält Hoch-/Querformat ohne
+Zuschneiden oder Strecken. Höhe und Breite sind auf den sichtbaren Bereich begrenzt.
+Beim Start eines anderen Videos und beim Wechsel aus der Seite wird pausiert.
+Beim Neuaufbau der Galerie werden alte Player und ihre Quellen freigegeben.
 Diese Trennung wird durch einen Browser-Netzwerktest überprüft. Es gibt keine
 zusätzliche wiederkehrende Hintergrundabfrage für Impressionen.
 
