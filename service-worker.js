@@ -1,7 +1,7 @@
-importScripts('js/program-push-worker.js?v=1.4.351');
+importScripts('js/program-push-worker.js?v=1.4.352');
 importScripts('vendor/workbox/workbox-sw.js');
 
-const CACHE_NAME = 'lichternacht-v1.4.351';
+const CACHE_NAME = 'lichternacht-v1.4.352';
 const STATIC_CACHE = `${CACHE_NAME}-static`;
 const IMAGE_CACHE = 'images';
 const FONT_CACHE = 'local-fonts-v1';

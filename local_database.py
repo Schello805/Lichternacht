@@ -6,6 +6,33 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def clean_impression_link(value):
+    if not isinstance(value, str):
+        raise ValueError('Ungültige Link-Adresse.')
+    address = value.strip()
+    if not address or len(address) > 2048 or re.search(r'[\x00-\x20\x7f\\]', address):
+        raise ValueError('Ungültige Link-Adresse.')
+    if address.lower().startswith('www.'):
+        address = 'https://' + address
+    if len(address) > 2048:
+        raise ValueError('Link-Adresse ist zu lang.')
+    if address.lower().startswith('mailto:'):
+        if re.fullmatch(r'mailto:[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,63}', address, re.I | re.ASCII):
+            return 'mailto:' + address[7:]
+        raise ValueError('Ungültiger E-Mail-Link.')
+    try:
+        parsed = urlsplit(address)
+        if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+            raise ValueError('Unzulässige Link-Adresse.')
+        port = parsed.port
+        if port is not None and not 0 <= port <= 65535:
+            raise ValueError('Ungültiger Port.')
+    except ValueError:
+        raise ValueError('Bitte einen gültigen HTTP-, HTTPS- oder E-Mail-Link verwenden.') from None
+    return address
 
 
 def clean_impression_rich_text(nodes):
@@ -13,7 +40,7 @@ def clean_impression_rich_text(nodes):
     characters = 0
     tags = {'p', 'h2', 'h3', 'ul', 'ol', 'li', 'strong', 'em', 's', 'br'}
 
-    def clean(items, depth=0):
+    def clean(items, depth=0, inside_link=False):
         nonlocal count, characters
         if not isinstance(items, list) or depth > 16:
             raise ValueError('Ungültiger formatierter Rückblick.')
@@ -27,8 +54,11 @@ def clean_impression_rich_text(nodes):
                 if characters > 12000:
                     raise ValueError('Rückblick darf höchstens 12.000 Zeichen enthalten.')
                 output.append({'text': node['text']})
+            elif set(node) == {'tag', 'href', 'children'} and node['tag'] == 'a' and not inside_link:
+                href = clean_impression_link(node['href'])
+                output.append({'tag': 'a', 'href': href, 'children': clean(node['children'], depth + 1, True)})
             elif set(node) == {'tag', 'children'} and isinstance(node['tag'], str) and node['tag'] in tags:
-                children = clean(node['children'], depth + 1)
+                children = clean(node['children'], depth + 1, inside_link)
                 if node['tag'] == 'br' and children:
                     raise ValueError('Ungültiger Zeilenumbruch.')
                 output.append({'tag': node['tag'], 'children': children})

@@ -7,8 +7,8 @@
     <meta name="description" content="Rückblicke, Geschichten, Fotos und Videos aus der Lichternacht Bechhofen.">
     <link rel="icon" href="icon.png">
     <link rel="stylesheet" href="vendor/fonts/fonts.css">
-    <link rel="stylesheet" href="css/impressions.css?v=1.4.351">
-    <script type="module" src="js/impressions.js?v=1.4.351"></script>
+    <link rel="stylesheet" href="css/impressions.css?v=1.4.352">
+    <script type="module" src="js/impressions.js?v=1.4.352"></script>
 </head>
 <body>
     <header><a href="./index.html">← Zur App</a><a href="./help.html">Informationen</a></header>
@@ -32,6 +32,13 @@
                     <button type="button" data-format="heading">Überschrift</button>
                     <button type="button" data-format="paragraph">Normaler Text</button>
                     <button type="button" data-format="list">Liste</button>
+                    <button type="button" data-format="link">Link</button>
+                    <button type="button" data-format="unlink">Link entfernen</button>
+                    <div class="link-controls" data-link-controls hidden role="group" aria-label="Link bearbeiten">
+                        <label>Link-Adresse<input data-link-address type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" placeholder="https://… oder mailto:…"></label>
+                        <div class="actions"><button data-link-apply type="button">Link übernehmen</button><button data-link-cancel type="button">Abbrechen</button></div>
+                        <p data-link-error role="alert" hidden></p>
+                    </div>
                 </div>
                 <div id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="text-label" aria-describedby="text-hint"></div>
                 <p id="text-hint">Text markieren und direkt formatieren · maximal 12.000 Zeichen.</p>

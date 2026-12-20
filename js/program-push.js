@@ -1,5 +1,5 @@
-import { fetchAppRead } from './app-read.js?v=1.4.351';
-import { attachServiceError, describeServiceError } from './service-errors.js?v=1.4.351';
+import { fetchAppRead } from './app-read.js?v=1.4.352';
+import { attachServiceError, describeServiceError } from './service-errors.js?v=1.4.352';
 
 let active = false;
 let hasSubscription = false;

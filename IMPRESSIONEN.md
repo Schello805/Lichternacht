@@ -40,6 +40,20 @@ Textdarstellung mit erlaubten Formatierungen gespeichert, kein beliebiges HTML.
 Beim Einfügen aus anderen Anwendungen wird nur Klartext übernommen. Der Server
 prüft erlaubte Elemente, Tiefe, Umfang und die Grenze von 12.000 Zeichen.
 
+Für Verweise Text markieren, **Link** wählen, die Adresse eingeben und **Link
+übernehmen** anklicken. Ohne markierten Text wird die Adresse selbst als Link
+eingefügt. Bestehende Links lassen sich bearbeiten oder mit **Link entfernen**
+wieder in normalen Text umwandeln. Erlaubt sind HTTP, HTTPS und einfache
+`mailto:adresse@example.com`-Links; ausführbare Protokolle und URLs mit
+Zugangsdaten sind ausgeschlossen. Website-Links öffnen öffentlich in einem neuen
+Tab mit `noopener noreferrer`. Im Editor führt ein einfacher Link-Klick nicht
+von der Bearbeitung weg.
+
+Der Editor bleibt ohne erfolgreiche Admin-Prüfung verborgen, auch bei
+`?admin=1`. Die privaten Entwurfsabfragen, Uploads und Schreibaktionen benötigen
+unabhängig von der sichtbaren Oberfläche serverseitige Admin-Berechtigung.
+Das Editor-Modul wird erst nach erfolgreicher Admin-Prüfung geladen.
+
 ## Trennung von der Kern-App
 
 `impressionen.html` lädt nur eigenes CSS und `js/impressions.js`, lokale Fonts

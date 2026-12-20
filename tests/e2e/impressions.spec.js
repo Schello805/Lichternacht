@@ -384,6 +384,109 @@ test('plain text line breaks remain visible when saved through the visual editor
     expect(await page.locator('#text').innerText()).toBe('Erste Zeile\nZweite Zeile');
 });
 
+test('admin can link formatted text, edit the address and remove links without losing the text', async ({ page }) => {
+    await setup(page, true);
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    const selectText = async () => page.locator('#text').evaluate(editor => {
+        editor.focus();
+        const range = document.createRange(); range.selectNodeContents(editor);
+        const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    });
+    await page.locator('#text').fill('Unsere Homepage');
+    await selectText();
+    await page.getByRole('button', { name: 'Fett', exact: true }).click();
+    await selectText();
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await page.getByLabel('Link-Adresse', { exact: true }).fill('https://example.com/lichternacht?year=2026');
+    await page.getByRole('button', { name: 'Link übernehmen' }).click();
+    await expect(page.locator('#text a')).toHaveText('Unsere Homepage');
+    await page.locator('#published').check();
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
+    await expect(page.locator('#story a')).toHaveAttribute('href', 'https://example.com/lichternacht?year=2026');
+    await expect(page.locator('#story a')).toHaveAttribute('target', '_blank');
+    await expect(page.locator('#story a')).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(page.locator('#story :is(strong a,a strong)')).toHaveText('Unsere Homepage');
+    await page.reload();
+    await expect(page.locator('#text a')).toHaveText('Unsere Homepage');
+    const previousUrl = page.url();
+    await page.locator('#text a').click();
+    expect(page.url()).toBe(previousUrl);
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await expect(page.getByLabel('Link-Adresse', { exact: true })).toHaveValue('https://example.com/lichternacht?year=2026');
+    await page.getByLabel('Link-Adresse', { exact: true }).fill('https://example.com/neu');
+    await page.getByRole('button', { name: 'Link übernehmen' }).click();
+    await expect(page.locator('#text a')).toHaveAttribute('href', 'https://example.com/neu');
+    await selectText();
+    await page.getByRole('button', { name: 'Link entfernen', exact: true }).click();
+    await expect(page.locator('#text a')).toHaveCount(0);
+    await expect(page.locator('#text')).toHaveText('Unsere Homepage');
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Gespeichert und veröffentlicht');
+    await expect(page.locator('#story a')).toHaveCount(0);
+    await expect(page.locator('#story strong')).toHaveText('Unsere Homepage');
+});
+
+test('unsafe links are rejected inline and cancelling preserves the selected text', async ({ page }) => {
+    await setup(page, true);
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    await page.locator('#text').fill('Kontakt');
+    await page.locator('#text').evaluate(editor => {
+        editor.focus();
+        const range = document.createRange(); range.selectNodeContents(editor);
+        const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    });
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await page.getByLabel('Link-Adresse', { exact: true }).fill('javascript:alert(1)');
+    await page.getByRole('button', { name: 'Link übernehmen' }).click();
+    await expect(page.locator('[data-link-error]')).toBeVisible();
+    await expect(page.locator('#text a')).toHaveCount(0);
+    await expect(page.locator('#text')).toHaveText('Kontakt');
+    await page.locator('[data-link-controls]').getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(page.locator('[data-link-controls]')).toBeHidden();
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await page.getByLabel('Link-Adresse', { exact: true }).fill('mailto:info@example.com');
+    await page.getByRole('button', { name: 'Link übernehmen' }).click();
+    await expect(page.locator('#text a')).toHaveAttribute('href', 'mailto:info@example.com');
+    await expect(page.locator('#text a')).toHaveText('Kontakt');
+});
+
+test('a link at an empty caret inserts its address and Enter does not submit the album', async ({ page }) => {
+    const albums = await setup(page, true);
+    await page.goto('/impressionen.html?admin=1');
+    await expect(page.locator('#editor')).toBeVisible();
+    await page.locator('#text').fill('');
+    await page.locator('#text').click();
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await page.getByLabel('Link-Adresse', { exact: true }).fill('www.example.com');
+    await page.getByLabel('Link-Adresse', { exact: true }).press('Enter');
+    await expect(page.locator('#text a')).toHaveText('https://www.example.com/');
+    await expect(page.locator('#text a')).toHaveAttribute('href', 'https://www.example.com/');
+    expect(albums['2026'].text).not.toBe('https://www.example.com/');
+    await page.locator('#save').click();
+    await expect(page.locator('#editor-status')).toContainText('Entwurf gespeichert');
+    expect(albums['2026'].text).toBe('https://www.example.com/');
+});
+
+test('public rich text never renders executable links and never shows the editor', async ({ page }) => {
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    const albums = await setup(page);
+    albums['2026'] = { published: true, text: 'Links', textFormat: 'richtext', photos: [], richText: [{ tag: 'a', href: 'javascript:alert(1)', children: [{ text: 'Unsichere Adresse' }] }, { tag: 'a', href: 'https://example.com/', children: [{ text: 'Homepage' }] }] };
+    await page.goto('/impressionen.html?year=2026');
+    await expect(page.locator('#story')).toContainText('Unsichere Adresse');
+    await expect(page.locator('#story a')).toHaveCount(1);
+    await expect(page.locator('#story a')).toHaveText('Homepage');
+    await expect(page.locator('#editor')).toBeHidden();
+    expect(requests.some(url => url.includes('/js/impression-editor.js'))).toBe(false);
+    await page.goto('/impressionen.html?year=2026&admin=1');
+    await expect(page.locator('#status')).toContainText('Bitte zuerst');
+    await expect(page.locator('#editor')).toBeHidden();
+    expect(requests.some(url => url.includes('/js/impression-editor.js'))).toBe(false);
+});
+
 test('a later failed file does not discard previews or prevent saving successful uploads', async ({ page }) => {
     const albums = await setup(page, true);
     let uploads = 0;
