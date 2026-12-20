@@ -1,6 +1,6 @@
-import { renderImpressionText } from './impression-text.js?v=1.4.350';
-import { compressImpressionCanvas } from './impression-image.js?v=1.4.350';
-import { createImpressionEditor } from './impression-editor.js?v=1.4.350';
+import { renderImpressionText } from './impression-text.js?v=1.4.351';
+import { compressImpressionCanvas } from './impression-image.js?v=1.4.351';
+import { createImpressionEditor } from './impression-editor.js?v=1.4.351';
 
 const byId = id => document.getElementById(id);
 let draft = { text: '', textFormat: 'markdown', published: false, photos: [] };
@@ -26,33 +26,69 @@ function safePhoto(url, video = false) {
     return typeof url === 'string' && (video ? /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.(mp4|webm)$/ : /^\/downloads\/impressions\/[a-zA-Z0-9_-]+\.(webp|jpg)$/).test(url);
 }
 
+function pauseInlineVideos() {
+    document.querySelectorAll('video.impression-video').forEach(player => player.pause());
+}
+
+function releaseInlineVideos(container) {
+    container.querySelectorAll('video.impression-video').forEach(player => {
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+    });
+}
+
 function photoFigure(photo) {
     const figure = document.createElement('figure');
     const video = photo.kind === 'video';
     if (!safePhoto(photo.thumb) || !safePhoto(photo.src, video)) return figure;
     const button = document.createElement('button');
     button.type = 'button';
-    button.setAttribute('aria-label', photo.caption ? `${video ? 'Video' : 'Foto'} öffnen: ${photo.caption}` : video ? 'Video öffnen' : 'Foto vergrößern');
+    button.setAttribute('aria-label', photo.caption ? `${video ? 'Video abspielen' : 'Foto öffnen'}: ${photo.caption}` : video ? 'Video abspielen' : 'Foto vergrößern');
     const image = document.createElement('img');
     image.src = photo.thumb;
     image.alt = photo.caption || 'Impression aus der Lichternacht';
     image.loading = 'lazy';
     image.decoding = 'async';
-    image.width = 480;
-    image.height = 360;
+    if (video) image.className = 'video-poster';
+    else {
+        image.width = 480;
+        image.height = 360;
+    }
     button.append(image);
     if (video) {
         const label = document.createElement('span');
-        label.textContent = '▶ Video öffnen';
+        label.textContent = '▶ Video abspielen';
         button.append(label);
     }
     button.onclick = () => {
-        byId('large-photo').hidden = video;
-        byId('large-video').hidden = !video;
         if (video) {
-            byId('large-video').poster = photo.thumb;
-            byId('large-video').src = photo.src;
-        } else byId('large-photo').src = photo.src;
+            const player = document.createElement('video');
+            player.className = 'impression-video';
+            player.controls = true;
+            player.playsInline = true;
+            player.preload = 'none';
+            player.poster = photo.thumb;
+            player.setAttribute('aria-label', photo.caption || 'Video aus der Lichternacht');
+            const status = document.createElement('p');
+            status.className = 'video-status';
+            status.setAttribute('role', 'status');
+            player.addEventListener('play', () => {
+                document.querySelectorAll('video.impression-video').forEach(other => { if (other !== player) other.pause(); });
+                status.textContent = '';
+            });
+            player.addEventListener('error', () => {
+                if (player.hasAttribute('src')) status.textContent = 'Video nicht verfügbar oder in diesem Browser nicht abspielbar. Bitte Verbindung prüfen.';
+            });
+            player.src = photo.src;
+            button.replaceWith(player, status);
+            void player.play().catch(error => {
+                if (error.name !== 'AbortError' && !player.error && player.isConnected) status.textContent = 'Bitte die Wiedergabe im Player starten.';
+            });
+            return;
+        }
+        pauseInlineVideos();
+        byId('large-photo').src = photo.src;
         byId('large-photo').alt = photo.caption || image.alt;
         byId('large-caption').textContent = photo.caption || '';
         byId('lightbox').showModal();
@@ -77,6 +113,7 @@ async function showPublic() {
     }
     if (!selected && year) result = await request(`./api/impressions?year=${year}`);
     const album = result.album;
+    releaseInlineVideos(byId('photos'));
     const robots = document.querySelector('meta[name="robots"]') || document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'robots' }));
     robots.content = album && !new URLSearchParams(location.search).has('admin') ? 'index,follow' : 'noindex,follow';
     byId('album').hidden = !album;
@@ -95,6 +132,7 @@ function renderEditor() {
     textEditor?.set(draft);
     byId('published').checked = draft.published;
     byId('media-count').textContent = `${draft.photos.length} von 60 Medien${dirty ? ' · Änderungen noch nicht gespeichert' : ''}`;
+    releaseInlineVideos(byId('edit-photos'));
     byId('edit-photos').replaceChildren();
     draft.photos.forEach((photo, index) => {
         const figure = photoFigure(photo);
@@ -169,12 +207,8 @@ async function uploadImage(file, size) {
 
 byId('close-photo').onclick = () => byId('lightbox').close();
 byId('lightbox').addEventListener('close', () => byId('large-photo').removeAttribute('src'));
-byId('lightbox').addEventListener('close', () => {
-    const video = byId('large-video');
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-});
+window.addEventListener('pagehide', pauseInlineVideos);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseInlineVideos(); });
 
 async function uploadVideo(file) {
     if (file.size > 50 * 1024 * 1024) throw new Error('Video größer als 50 MB. Bitte vorher komprimieren.');

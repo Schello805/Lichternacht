@@ -1,7 +1,7 @@
 import { state } from './state.js';
-import { initializeLocalBackend } from './local-backend.js?v=1.4.350';
-import { fetchAppRead } from './app-read.js?v=1.4.350';
-import { attachServiceError } from './service-errors.js?v=1.4.350';
+import { initializeLocalBackend } from './local-backend.js?v=1.4.351';
+import { fetchAppRead } from './app-read.js?v=1.4.351';
+import { attachServiceError } from './service-errors.js?v=1.4.351';
 
 async function request(action, data = {}) {
     const endpoint = `/api/local-auth/${action}`;
