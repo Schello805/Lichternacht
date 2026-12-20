@@ -1,4 +1,4 @@
-import { impressionTags, impressionPlainText, normalizeImpressionLink, renderImpressionText } from './impression-text.js?v=1.4.353';
+import { impressionTags, impressionPlainText, normalizeImpressionLink, renderImpressionText } from './impression-text.js?v=1.4.354';
 
 export function createImpressionEditor(editor, toolbar, onChange) {
     let selectionRange;

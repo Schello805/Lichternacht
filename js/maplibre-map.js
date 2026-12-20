@@ -1,15 +1,15 @@
 import { state } from './state.js';
-import { buildGoogleNavigationUrl } from './external-navigation.js?v=1.4.353';
-import { shouldAcceptGpsPosition, shouldMoveGpsMarker } from './gps-quality.js?v=1.4.353';
-import { isStationCancelled } from './station-status.js?v=1.4.353';
-import { readSavedTour, saveTour, TOUR_STORAGE_KEY } from './tour-storage.js?v=1.4.353';
-import { getStationNumber } from './station-number.js?v=1.4.353';
-import { buildRoundTrip, hasNavigationFix, canConfirmTarget, targetDistanceLabel } from './round-trip.js?v=1.4.353';
-import { planWalkingTour, fetchFootRoute } from './foot-routing.js?v=1.4.353';
-import { showToast, getVisitedStationIdSet } from './utils.js?v=1.4.353';
-import { saveData } from './data.js?v=1.4.353';
+import { buildGoogleNavigationUrl } from './external-navigation.js?v=1.4.354';
+import { shouldAcceptGpsPosition, shouldMoveGpsMarker } from './gps-quality.js?v=1.4.354';
+import { isStationCancelled } from './station-status.js?v=1.4.354';
+import { readSavedTour, saveTour, TOUR_STORAGE_KEY } from './tour-storage.js?v=1.4.354';
+import { getStationNumber } from './station-number.js?v=1.4.354';
+import { buildRoundTrip, hasNavigationFix, canConfirmTarget, targetDistanceLabel } from './round-trip.js?v=1.4.354';
+import { planWalkingTour, fetchFootRoute } from './foot-routing.js?v=1.4.354';
+import { showToast, getVisitedStationIdSet } from './utils.js?v=1.4.354';
+import { saveData } from './data.js?v=1.4.354';
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs?v=6.6.0-clean1';
-import { normalizeMapStyle } from './map-style.js?v=1.4.353';
+import { normalizeMapStyle } from './map-style.js?v=1.4.354';
 
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
