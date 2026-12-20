@@ -1,20 +1,28 @@
 import { state } from './state.js';
-import { initializeLocalBackend } from './local-backend.js?v=1.4.349';
-import { fetchAppRead } from './app-read.js?v=1.4.349';
+import { initializeLocalBackend } from './local-backend.js?v=1.4.350';
+import { fetchAppRead } from './app-read.js?v=1.4.350';
+import { attachServiceError } from './service-errors.js?v=1.4.350';
 
 async function request(action, data = {}) {
-    const response = await fetch(`./api/local-auth/${action}`, {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
-        signal: AbortSignal.timeout(15000)
-    });
-    const result = await response.json();
-    if (!response.ok) {
-        const error = new Error(result.error || 'Lokale Anmeldung fehlgeschlagen');
-        error.code = response.status === 401 ? 'auth/invalid-credential' : 'auth/unavailable';
-        throw error;
+    const endpoint = `/api/local-auth/${action}`;
+    let status;
+    try {
+        const response = await fetch(`.${endpoint}`, {
+            method: 'POST', credentials: 'same-origin', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+            signal: AbortSignal.timeout(15000)
+        });
+        if (!response.ok) status = response.status;
+        const result = await response.json();
+        if (!response.ok) {
+            const error = new Error(result.error || 'Lokale Anmeldung fehlgeschlagen');
+            error.code = response.status === 401 && action === 'login' ? 'auth/invalid-credential' : 'auth/unavailable';
+            throw error;
+        }
+        return result;
+    } catch (error) {
+        throw attachServiceError(error, endpoint, status);
     }
-    return result;
 }
 
 function reference(...parts) {
@@ -56,16 +64,25 @@ function showResetForm(token) {
 }
 
 export async function initializeLocalAuth() {
+    try { return await initializeAuth(); }
+    catch (error) { throw attachServiceError(error, '/api/local-auth/session'); }
+}
+
+async function initializeAuth() {
     let required = false;
     try { required = localStorage.getItem('local_auth_enabled') === 'true'; } catch {}
     const response = await fetchAppRead('./api/local-auth/session');
     if (response.status === 404) {
-        if (required) throw new Error('Lokale Anmeldung deaktiviert. Automatischer Anbieterwechsel wurde verhindert.');
+        if (required) throw attachServiceError(new Error('Lokale Anmeldung deaktiviert. Automatischer Anbieterwechsel wurde verhindert.'), '/api/local-auth/session', 404);
         return false;
     }
-    if (!response.ok) throw new Error('Lokale Anmeldung nicht erreichbar');
+    if (!response.ok) throw attachServiceError(new Error('Lokale Anmeldung nicht erreichbar'), '/api/local-auth/session', response.status);
     const session = await response.json();
-    if (!session.enabled) throw new Error('Ungültige lokale Anmeldung');
+    if (!session?.enabled) {
+        const error = new Error('Ungültige lokale Anmeldung');
+        error.code = 'invalid-response';
+        throw error;
+    }
     const observers = new Set();
     const auth = { currentUser: null };
     let revision = 0;

@@ -100,6 +100,7 @@ npm run test:e2e
 CSS: `npm run watch` oder `npm run build`; Ausgabe `dist/output.css`.
 Der Python-Server dient lokal auch statische Dateien aus, produktiv übernimmt das Apache.
 Geschützte Dateien und Logs nicht ins Web ausliefern; siehe [SECURITY.md](SECURITY.md).
+Hinweise zu Verbindungs- und Anmeldefehlern: [DIAGNOSTICS.md](DIAGNOSTICS.md).
 Begrenzter, ausschließlich lokaler Lasttest: [LOAD_TEST.md](LOAD_TEST.md).
 
 ## Projektübersicht

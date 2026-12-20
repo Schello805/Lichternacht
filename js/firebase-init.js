@@ -1,12 +1,16 @@
 import { state } from './state.js';
-import { initializeLocalBackend } from './local-backend.js?v=1.4.349';
-import { initializeLocalAuth } from './local-auth.js?v=1.4.349';
+import { initializeLocalBackend } from './local-backend.js?v=1.4.350';
+import { initializeLocalAuth } from './local-auth.js?v=1.4.350';
+import { describeServiceError } from './service-errors.js?v=1.4.350';
 
 export async function initFirebase() {
+    state.authInitializationError = null;
     try {
         if (await initializeLocalAuth()) return true;
     } catch (error) {
-        console.error('Lokale Anmeldung nicht verfügbar', error);
+        const diagnostic = describeServiceError(error, { service: 'Lokaler Anmeldedienst', endpoint: '/api/local-auth/session' });
+        state.authInitializationError = diagnostic;
+        console.error(diagnostic.message, diagnostic);
         return false;
     }
     if (typeof __firebase_config === 'undefined') {

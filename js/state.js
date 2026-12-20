@@ -1,4 +1,5 @@
 export const state = {
+    authInitializationError: null,
     map: null,
     userMarker: null,
     userLocation: null,

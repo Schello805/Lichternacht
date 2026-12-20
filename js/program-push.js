@@ -1,4 +1,5 @@
-import { fetchAppRead } from './app-read.js?v=1.4.349';
+import { fetchAppRead } from './app-read.js?v=1.4.350';
+import { attachServiceError, describeServiceError } from './service-errors.js?v=1.4.350';
 
 let active = false;
 let hasSubscription = false;
@@ -40,15 +41,20 @@ async function request(action, data) {
         credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000),
         ...(data === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
     };
-    const response = action === 'config' && data === undefined
-        ? await fetchAppRead('/api/program-push/config')
-        : await fetch(`/api/program-push/${action}`, options);
-    if (!response.ok) {
-        const error = new Error('Web Push konnte nicht bestätigt werden.');
-        error.status = response.status;
-        throw error;
+    const endpoint = `/api/program-push/${action}`;
+    let status;
+    try {
+        const response = action === 'config' && data === undefined
+            ? await fetchAppRead(endpoint)
+            : await fetch(endpoint, options);
+        if (!response.ok) {
+            status = response.status;
+            throw new Error('Web Push konnte nicht bestätigt werden.');
+        }
+        return await response.json();
+    } catch (error) {
+        throw attachServiceError(error, endpoint, status);
     }
-    return response.json();
 }
 
 function pendingDeletes() {
@@ -122,9 +128,10 @@ async function checkProgramPush() {
         if (attempt !== generation || busy) return current;
         active = false;
         scheduleRetry();
+        const diagnostic = describeServiceError(error, { service: 'Push-Dienst' });
         return publish(error.status === 401 ? 'auth-pending' : 'error', error.status === 401
             ? 'Anmeldung wird vorbereitet. Web Push wird erneut geprüft.'
-            : 'Web Push nicht bestätigt. Erneuter Versuch folgt; lokale Erinnerungen bleiben verfügbar.', false);
+            : `${diagnostic.message} Lokale Erinnerungen bleiben verfügbar.`, false);
     }
 }
 
