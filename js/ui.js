@@ -1,20 +1,20 @@
 
 import { state } from './state.js';
-import { isStationCancelled } from './station-status.js?v=1.4.348';
-import { renderStationActivity, refreshStationActivity } from './station-activity.js?v=1.4.348';
-import { getStationNumber, compareStationNumbers, normalizeStationNumber } from './station-number.js?v=1.4.348';
-import { getStationTags, normalizeStationTag } from './station-tags.js?v=1.4.348';
-import { showToast, getDistance, getVisitedStationIdSet } from './utils.js?v=1.4.348';
-import * as utils from './utils.js?v=1.4.348';
-import { saveData, deleteData, saveStationEdit } from './data.js?v=1.4.348';
-import { refreshMapMarkers, toggleOverviewRoute, highlightRecentlyClosedStation, highlightProgramOnMap, clearProgramMapTarget } from './maplibre-map.js?v=1.4.348';
-import { updateCheckInBtn, updateLikeBtn } from './gamification.js?v=1.4.348';
-import { recordAuditEvent } from './audit.js?v=1.4.348';
-import { normalizeImageUrl } from './image-url.js?v=1.4.348';
-import { getFeedbackLocation } from './feedback-location.js?v=1.4.348';
-import { buildEventCalendar, canDownloadEventCalendar, getCalendarEventWindow } from './event-calendar.js?v=1.4.348';
-import { formatProgramTime, getExplicitProgramPhase, getProgramLiveEndMinutes, isValidEventDurationMinutes, parseEventDurationMinutes } from './event-duration.js?v=1.4.348';
-import { buildGoogleNavigationUrl } from './external-navigation.js?v=1.4.348';
+import { isStationCancelled } from './station-status.js?v=1.4.349';
+import { renderStationActivity, refreshStationActivity } from './station-activity.js?v=1.4.349';
+import { getStationNumber, compareStationNumbers, normalizeStationNumber } from './station-number.js?v=1.4.349';
+import { getStationTags, normalizeStationTag } from './station-tags.js?v=1.4.349';
+import { showToast, getDistance, getVisitedStationIdSet } from './utils.js?v=1.4.349';
+import * as utils from './utils.js?v=1.4.349';
+import { saveData, deleteData, saveStationEdit } from './data.js?v=1.4.349';
+import { refreshMapMarkers, toggleOverviewRoute, highlightRecentlyClosedStation, highlightProgramOnMap, clearProgramMapTarget } from './maplibre-map.js?v=1.4.349';
+import { updateCheckInBtn, updateLikeBtn } from './gamification.js?v=1.4.349';
+import { recordAuditEvent } from './audit.js?v=1.4.349';
+import { normalizeImageUrl } from './image-url.js?v=1.4.349';
+import { getFeedbackLocation } from './feedback-location.js?v=1.4.349';
+import { buildEventCalendar, canDownloadEventCalendar, getCalendarEventWindow } from './event-calendar.js?v=1.4.349';
+import { formatProgramTime, getExplicitProgramPhase, getProgramLiveEndMinutes, isValidEventDurationMinutes, parseEventDurationMinutes } from './event-duration.js?v=1.4.349';
+import { buildGoogleNavigationUrl } from './external-navigation.js?v=1.4.349';
 
 const STATION_OFFER_MAX_LENGTH = 250;
 const STATION_TAG_MAX_COUNT = 5;
@@ -622,7 +622,6 @@ export function renderFilterBar() {
     const container = document.getElementById('filter-bar');
     if (!container) return;
     
-    console.log("Rendering Filter Bar v1.4.56");
 
     // Collect all tags from stations
     const allTags = new Set();

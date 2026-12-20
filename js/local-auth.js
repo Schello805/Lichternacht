@@ -1,5 +1,6 @@
 import { state } from './state.js';
-import { initializeLocalBackend } from './local-backend.js?v=1.4.348';
+import { initializeLocalBackend } from './local-backend.js?v=1.4.349';
+import { fetchAppRead } from './app-read.js?v=1.4.349';
 
 async function request(action, data = {}) {
     const response = await fetch(`./api/local-auth/${action}`, {
@@ -57,7 +58,7 @@ function showResetForm(token) {
 export async function initializeLocalAuth() {
     let required = false;
     try { required = localStorage.getItem('local_auth_enabled') === 'true'; } catch {}
-    const response = await fetch('./api/local-auth/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    const response = await fetchAppRead('./api/local-auth/session');
     if (response.status === 404) {
         if (required) throw new Error('Lokale Anmeldung deaktiviert. Automatischer Anbieterwechsel wurde verhindert.');
         return false;
@@ -115,7 +116,7 @@ export async function initializeLocalAuth() {
         if (document.visibilityState === 'hidden') return;
         const requestRevision = revision;
         try {
-            const result = await fetch('./api/local-auth/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000) });
+            const result = await fetchAppRead('./api/local-auth/session');
             if (!result.ok) return;
             const current = (await result.json()).user;
             if (requestRevision !== revision) return;

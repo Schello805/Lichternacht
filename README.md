@@ -110,6 +110,10 @@ Begrenzter, ausschließlich lokaler Lasttest: [LOAD_TEST.md](LOAD_TEST.md).
 - `server-htaccess`, `server/apache/`: Apache-Vorlagen.
 - `service-worker.js`: Caching; `sw.js`: bewusste Abmeldung historischer Worker.
 - `vendor/`: lokale Laufzeiten, Schriften und zugehörige Lizenzen.
+  Die MapLibre-Laufzeit wird ohne Source Maps verteilt; entsprechende Verweise
+  sind entfernt, damit Browser-Entwicklertools keine fehlenden `.map`-Dateien laden.
+  Einstieg, gemeinsames Modul und Worker verwenden gemeinsam die Cache-Kennung
+  `6.6.0-clean1`, damit bereits zwischengespeicherte Altdateien ersetzt werden.
 - `tests/`: JavaScript-, Python- und Browserprüfungen.
 
 ## Fehlersuche
