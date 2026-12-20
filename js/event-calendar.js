@@ -1,4 +1,4 @@
-import { parseEventWindowConfig } from './utils.js?v=1.4.348';
+import { parseEventWindowConfig } from './utils.js?v=1.4.349';
 
 const berlin = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',

@@ -12,7 +12,7 @@ test('push client requires deliberate permission, confirmed server subscription 
     const device = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', toJSON() { return { endpoint: this.endpoint, keys: {} }; }, unsubscribe: async () => { subscription = null; return true; } };
     const registration = { active: true, pushManager: { getSubscription: async () => subscription, subscribe: async () => { subscribeCalls++; subscription = device; return device; } } };
     const context = vm.createContext({
-        console, URL, AbortSignal, Uint8Array, atob, setTimeout: () => 1,
+        console, URL, AbortSignal, Uint8Array, atob, setTimeout: () => 1, clearTimeout() {},
         navigator: { userAgent: 'Android', serviceWorker: { getRegistration: async () => registration } },
         window: { isSecureContext: true, PushManager: {}, Notification: notification, dispatchEvent() {}, matchMedia: () => ({ matches: false }) },
         Notification: notification, CustomEvent: class {},
@@ -24,7 +24,8 @@ test('push client requires deliberate permission, confirmed server subscription 
             return { ok: true, json: async () => action === 'config' ? { available: true, publicKey: 'BA' } : { active: action === 'subscribe' || Boolean(subscription) } };
         }
     });
-    vm.runInContext(source.replaceAll('export ', ''), context);
+    context.fetchAppRead = (url, options) => context.fetch(url, options || {});
+    vm.runInContext(source.replace(/^import .*;\n/gm, '').replaceAll('export ', ''), context);
     await context.initProgramPush();
     assert.equal(permissionRequests, 0);
     assert.equal(subscribeCalls, 0);
@@ -66,4 +67,46 @@ test('service worker handles valid unexpired reminders and safe notification cli
     listeners.notificationclick({ notification: { tag: 'program-test', close() {} }, waitUntil: promise => { done = promise; } });
     await done;
     assert.deepEqual(opened, ['https://example.test/#events']);
+});
+
+test('push initialization shares in-flight reads, caches configuration briefly and backs off only while visible', async () => {
+    const source = await readFile(new URL('../js/program-push.js', import.meta.url), 'utf8');
+    let requests = 0;
+    let now = 100000;
+    let finish;
+    let fail = false;
+    const delays = [];
+    const context = vm.createContext({
+        AbortSignal, Date: { now: () => now }, Promise, console,
+        document: { hidden: false },
+        navigator: { userAgent: 'Android', onLine: true, serviceWorker: { getRegistration: async () => null } },
+        window: { isSecureContext: true, PushManager: {}, Notification: {}, matchMedia: () => ({ matches: false }), dispatchEvent() {} },
+        CustomEvent: class {},
+        setTimeout: (_callback, delay) => { delays.push(delay); return delays.length; }, clearTimeout() {},
+        fetchAppRead: async () => {
+            requests++;
+            if (fail) throw new TypeError('Load failed');
+            return new Promise(resolve => { finish = () => resolve({ ok: true, json: async () => ({ available: false }) }); });
+        }
+    });
+    vm.runInContext(source.replace(/^import .*;\n/gm, '').replaceAll('export ', ''), context);
+    const first = context.initProgramPush();
+    const duplicate = context.initProgramPush();
+    assert.equal(requests, 1);
+    finish();
+    await Promise.all([first, duplicate]);
+    await context.initProgramPush();
+    assert.equal(requests, 1);
+    now += 61000;
+    fail = true;
+    await context.initProgramPush();
+    await context.initProgramPush();
+    assert.deepEqual(delays, [15000, 30000]);
+    context.document.hidden = true;
+    await context.initProgramPush();
+    assert.equal(requests, 3);
+    context.document.hidden = false;
+    context.navigator.onLine = false;
+    await context.initProgramPush();
+    assert.equal(requests, 3);
 });

@@ -1,14 +1,15 @@
 import { state } from './state.js';
-import { buildGoogleNavigationUrl } from './external-navigation.js?v=1.4.348';
-import { shouldAcceptGpsPosition, shouldMoveGpsMarker } from './gps-quality.js?v=1.4.348';
-import { isStationCancelled } from './station-status.js?v=1.4.348';
-import { readSavedTour, saveTour, TOUR_STORAGE_KEY } from './tour-storage.js?v=1.4.348';
-import { getStationNumber } from './station-number.js?v=1.4.348';
-import { buildRoundTrip, hasNavigationFix, canConfirmTarget, targetDistanceLabel } from './round-trip.js?v=1.4.348';
-import { planWalkingTour, fetchFootRoute } from './foot-routing.js?v=1.4.348';
-import { showToast, getVisitedStationIdSet } from './utils.js?v=1.4.348';
-import { saveData } from './data.js?v=1.4.348';
-import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
+import { buildGoogleNavigationUrl } from './external-navigation.js?v=1.4.349';
+import { shouldAcceptGpsPosition, shouldMoveGpsMarker } from './gps-quality.js?v=1.4.349';
+import { isStationCancelled } from './station-status.js?v=1.4.349';
+import { readSavedTour, saveTour, TOUR_STORAGE_KEY } from './tour-storage.js?v=1.4.349';
+import { getStationNumber } from './station-number.js?v=1.4.349';
+import { buildRoundTrip, hasNavigationFix, canConfirmTarget, targetDistanceLabel } from './round-trip.js?v=1.4.349';
+import { planWalkingTour, fetchFootRoute } from './foot-routing.js?v=1.4.349';
+import { showToast, getVisitedStationIdSet } from './utils.js?v=1.4.349';
+import { saveData } from './data.js?v=1.4.349';
+import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs?v=6.6.0-clean1';
+import { normalizeMapStyle } from './map-style.js?v=1.4.349';
 
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -648,7 +649,7 @@ export function initMap() {
     try {
         state.map = new maplibregl.Map({
             container: 'map',
-            style: getMapStyle(document.documentElement.classList.contains('dark')),
+            style: null,
             center: [10.552, 49.158],
             zoom: 16,
             maxZoom: 20,
@@ -660,6 +661,7 @@ export function initMap() {
         state.map.touchZoomRotate.disableRotation();
         state.map.on('style.load', restoreMapOverlays);
         state.map.on('error', () => applyFallbackMapStyle());
+        state.map.setStyle(getMapStyle(document.documentElement.classList.contains('dark')), { transformStyle: (_previous, next) => normalizeMapStyle(next) });
         updateMapLayerButton();
         updateOverviewRouteButton();
         mapFallbackTimer = window.setTimeout(() => {
@@ -730,7 +732,7 @@ export function updateMapTiles(isDark) {
         state.map.setStyle(FALLBACK_RASTER_STYLE);
         return;
     }
-    state.map.setStyle(getMapStyle(isDark));
+    state.map.setStyle(getMapStyle(isDark), { transformStyle: (_previous, next) => normalizeMapStyle(next) });
     updateMapLayerButton();
 }
 
